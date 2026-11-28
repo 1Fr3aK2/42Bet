@@ -31,18 +31,21 @@ function excerpt(text, max = 200) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-// The tab only lists content that was removed, once per post or comment. A
-// second moderator action on the same item (for example "Close report
-// (already removed)" on another report of it) is not listed again: the first
-// removal is the one that counts. The server sends the newest entry first.
-function removalsOnly(logs) {
+// The tab lists what the moderators decided about reported or flagged content:
+//   remove  - the content was removed. Listed once per post or comment: a second
+//             "Close report (already removed)" on another report of the same
+//             item is not listed again, the first removal is the one that counts.
+//   dismiss - a report was closed and nothing was removed (one per report).
+// The server sends the newest entry first, and that order is kept.
+function decisionsOnly(logs) {
   const firstRemoval = new Map();
-  for (const log of [...logs].reverse()) {
+  for (const log of [...logs].reverse()) {   // oldest first, so the first removal wins
     if (log.action !== 'remove') continue;
     const key = `${log.targetType}-${log.targetId}`;
     if (!firstRemoval.has(key)) firstRemoval.set(key, log);
   }
-  return [...firstRemoval.values()].reverse();
+  const removals = new Set(firstRemoval.values());
+  return logs.filter((log) => log.action === 'dismiss' || removals.has(log));
 }
 
 // Moderators and admins: review reported posts/comments and resolve them.
@@ -70,7 +73,7 @@ export default function ModerationPage({ token, onClose }) {
         setFlagged(items);
         setFlaggedCount(items.length);
       } else if (tab === 'logs') {
-        setLogs(removalsOnly(await getModerationLogs(token)));
+        setLogs(decisionsOnly(await getModerationLogs(token)));
       } else {
         setReports(await getReports(token, tab));
       }
@@ -177,7 +180,7 @@ export default function ModerationPage({ token, onClose }) {
           <div className="forum-empty">
             {tab === 'pending' && 'No pending reports. All clear!'}
             {tab === 'flagged' && 'Nothing flagged by the automatic moderation.'}
-            {tab === 'logs' && 'No removed content yet.'}
+            {tab === 'logs' && 'No moderation decisions yet.'}
           </div>
         ) : isFlaggedTab ? (
           <div className="forum-list">
