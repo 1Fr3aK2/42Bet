@@ -347,12 +347,15 @@ export class ManualModerationService {
   // about, so the "Moderation Logs" tab can show it without extra requests.
   // `target` is null when the content no longer exists (its author deleted it).
   async findAllModerationLogs() {
+
+    // 1. Retrieve all moderation logs, newest first.
     const logs = await this.prisma.moderationLog.findMany({
       orderBy: {
         createdAt: 'desc',
       },
     });
 
+    // 2. Separate the IDs of posts, comments and reports associated with the logs.
     const postIds = logs
       .filter((l) => l.targetType === 'post')
       .map((l) => l.targetId);
@@ -360,9 +363,10 @@ export class ManualModerationService {
       .filter((l) => l.targetType === 'comment')
       .map((l) => l.targetId);
     const reportIds = logs
-      .filter((l) => l.reportId !== null)
-      .map((l) => l.reportId as number);
+      .filter((l) => l.reportId !== null)   // Exclude logs with no associated report.
+      .map((l) => l.reportId as number);    // Type assertion: Treat the remaining report IDs as numbers (the original type is number | null, but null values have already been filtered out).
 
+    // 3. Retrieve the associated posts, comments and reports in three concurrent queries.
     const [posts, comments, reports] = await Promise.all([
       this.prisma.post.findMany({
         where: { id: { in: postIds } },
@@ -389,42 +393,46 @@ export class ManualModerationService {
       }),
     ]);
 
+    // 4. Identify and retrieve all users involved in the moderation logs.
     const userIds = new Set<number>();
     for (const l of logs) {
-      if (l.moderatorId) userIds.add(l.moderatorId);
+      if (l.moderatorId) userIds.add(l.moderatorId);        // The moderator may have been deleted.
     }
     for (const p of posts) userIds.add(p.authorId);
     for (const c of comments) userIds.add(c.authorId);
     for (const r of reports) userIds.add(r.reporterId);
 
-    const users = await this.prisma.user.findMany({
+    const users = await this.prisma.user.findMany({         // Retrieve all relevant usernames in a single database query.
       where: { id: { in: Array.from(userIds) } },
       select: { id: true, username: true },
     });
 
+    // 5. Organize data for efficient lookup.
     const usernames = new Map(users.map((u) => [u.id, u.username] as const));
     const postsById = new Map(posts.map((p) => [p.id, p] as const));
     const commentsById = new Map(comments.map((c) => [c.id, c] as const));
-    const reportersByReportId = new Map(
+    const reportersByReportId = new Map(                    // Map each report ID to its reporter's user ID (later used to retrieve the reporter's username with Map.get()).
       reports.map((r) => [r.id, r.reporterId] as const),
     );
 
+    // 6. Build the final enriched response.
     return logs.map((l) => {
-      const target =
+
+      const target =                        // Retrieve the moderated content by its ID.
         l.targetType === 'post'
           ? postsById.get(l.targetId)
           : commentsById.get(l.targetId);
-      const reporterId =
+
+      const reporterId =                    // Retrieve the reporter's user ID using the report ID.
         l.reportId !== null ? reportersByReportId.get(l.reportId) : undefined;
 
       return {
         ...l,
-        // null moderatorId: automatic moderation, or a moderator who was deleted
-        moderatorUsername: l.moderatorId
+        moderatorUsername: l.moderatorId              // null moderatorId: the moderator's account has been deleted.
           ? (usernames.get(l.moderatorId) ?? null)
           : null,
         reporterUsername:
-          reporterId !== undefined ? (usernames.get(reporterId) ?? null) : null,
+          reporterId !== undefined ? (usernames.get(reporterId) ?? null) : null,    // Retrieve the reporter's username using the reporter ID.
         target: target
           ? {
               ...target,
