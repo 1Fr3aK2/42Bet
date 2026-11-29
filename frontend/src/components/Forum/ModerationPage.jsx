@@ -31,22 +31,12 @@ function excerpt(text, max = 200) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-// The tab lists what the moderators decided about reported or flagged content:
-//   remove  - the content was removed. Listed once per post or comment: a second
-//             "Close report (already removed)" on another report of the same
-//             item is not listed again, the first removal is the one that counts.
-//   dismiss - a report was closed and nothing was removed (one per report).
-// The server sends the newest entry first, and that order is kept.
-function decisionsOnly(logs) {
-  const firstRemoval = new Map();
-  for (const log of [...logs].reverse()) {   // oldest first, so the first removal wins
-    if (log.action !== 'remove') continue;
-    const key = `${log.targetType}-${log.targetId}`;
-    if (!firstRemoval.has(key)) firstRemoval.set(key, log);
-  }
-  const removals = new Set(firstRemoval.values());
-  return logs.filter((log) => log.action === 'dismiss' || removals.has(log));
-}
+// The tab lists every decision taken by a moderator or admin, one entry per
+// action (a post reported 3 times and removed shows up 3 times):
+//   remove  - content removed (after a user report or after an auto-flag)
+//   dismiss - a report was closed and nothing was removed
+//   approve - content held by the automatic moderation was approved
+const DECISIONS = ['remove', 'dismiss', 'approve'];
 
 // Moderators and admins: review reported posts/comments and resolve them.
 export default function ModerationPage({ token, onClose }) {
@@ -73,7 +63,7 @@ export default function ModerationPage({ token, onClose }) {
         setFlagged(items);
         setFlaggedCount(items.length);
       } else if (tab === 'logs') {
-        setLogs(decisionsOnly(await getModerationLogs(token)));
+        setLogs((await getModerationLogs(token)).filter((log) => DECISIONS.includes(log.action)));
       } else {
         setReports(await getReports(token, tab));
       }
