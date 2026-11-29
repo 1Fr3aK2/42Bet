@@ -343,11 +343,95 @@ export class ManualModerationService {
 
   // --- 3. Retrieve manual moderation history ---
 
-  findAllModerationLogs() {
-    return this.prisma.moderationLog.findMany({
+  // Every entry also carries the usernames involved and the content it was
+  // about, so the "Moderation Logs" tab can show it without extra requests.
+  // `target` is null when the content no longer exists (its author deleted it).
+  async findAllModerationLogs() {
+    const logs = await this.prisma.moderationLog.findMany({
       orderBy: {
         createdAt: 'desc',
       },
+    });
+
+    const postIds = logs
+      .filter((l) => l.targetType === 'post')
+      .map((l) => l.targetId);
+    const commentIds = logs
+      .filter((l) => l.targetType === 'comment')
+      .map((l) => l.targetId);
+    const reportIds = logs
+      .filter((l) => l.reportId !== null)
+      .map((l) => l.reportId as number);
+
+    const [posts, comments, reports] = await Promise.all([
+      this.prisma.post.findMany({
+        where: { id: { in: postIds } },
+        select: {
+          id: true,
+          title: true,
+          content: true,
+          status: true,
+          authorId: true,
+        },
+      }),
+      this.prisma.comment.findMany({
+        where: { id: { in: commentIds } },
+        select: {
+          id: true,
+          content: true,
+          status: true,
+          authorId: true,
+        },
+      }),
+      this.prisma.report.findMany({
+        where: { id: { in: reportIds } },
+        select: { id: true, reporterId: true },
+      }),
+    ]);
+
+    const userIds = new Set<number>();
+    for (const l of logs) {
+      if (l.moderatorId) userIds.add(l.moderatorId);
+    }
+    for (const p of posts) userIds.add(p.authorId);
+    for (const c of comments) userIds.add(c.authorId);
+    for (const r of reports) userIds.add(r.reporterId);
+
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: Array.from(userIds) } },
+      select: { id: true, username: true },
+    });
+
+    const usernames = new Map(users.map((u) => [u.id, u.username] as const));
+    const postsById = new Map(posts.map((p) => [p.id, p] as const));
+    const commentsById = new Map(comments.map((c) => [c.id, c] as const));
+    const reportersByReportId = new Map(
+      reports.map((r) => [r.id, r.reporterId] as const),
+    );
+
+    return logs.map((l) => {
+      const target =
+        l.targetType === 'post'
+          ? postsById.get(l.targetId)
+          : commentsById.get(l.targetId);
+      const reporterId =
+        l.reportId !== null ? reportersByReportId.get(l.reportId) : undefined;
+
+      return {
+        ...l,
+        // null moderatorId: automatic moderation, or a moderator who was deleted
+        moderatorUsername: l.moderatorId
+          ? (usernames.get(l.moderatorId) ?? null)
+          : null,
+        reporterUsername:
+          reporterId !== undefined ? (usernames.get(reporterId) ?? null) : null,
+        target: target
+          ? {
+              ...target,
+              authorUsername: usernames.get(target.authorId) ?? null,
+            }
+          : null,
+      };
     });
   }
 }

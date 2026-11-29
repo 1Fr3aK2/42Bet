@@ -124,11 +124,11 @@ sealed, and this unseals it before the backend starts.
 
 ### Tests
 
-- `bash scripts/test-public-api.sh`: tests the public admin API (asks for the API key).
-- `bash scripts/test-bets.sh`: tests the betting engine end to end (about 75 seconds).
-- `bash scripts/test-analytics.sh`: tests the analytics endpoint and the real-time socket (about 10 seconds).
-- `bash scripts/test-users.sh`: tests the account rules: usernames, login with the email, and avatars (about 10 seconds).
-- `bash scripts/test-forum.sh`: tests that ordinary sentences pass the WAF in the forum while attacks are still refused, and the date filter (about 5 seconds).
+- `bash scripts/tests/test-public-api.sh`: tests the public admin API (asks for the API key).
+- `bash scripts/tests/test-bets.sh`: tests the betting engine end to end (about 75 seconds).
+- `bash scripts/tests/test-analytics.sh`: tests the analytics endpoint and the real-time socket (about 10 seconds).
+- `bash scripts/tests/test-users.sh`: tests the account rules: usernames, login with the email, and avatars (about 10 seconds).
+- `bash scripts/tests/test-forum.sh`: tests that ordinary sentences pass the WAF in the forum while attacks are still refused, and the date filter (about 5 seconds).
 
 nginx allows 10 logins a minute per address, so leave a minute between two
 runs of these scripts.
@@ -365,7 +365,7 @@ and content moderation AI (our moderation is rule-based, not AI).
    posts without the interface. `backend/src/public-api` exposes 8 endpoints
    under `/api/admin` (GET, POST, PUT, PATCH and DELETE), checks the
    `X-API-Key` header, limits requests in nginx and in Redis, and documents
-   everything with Swagger at `/api/admin/docs`. `scripts/test-public-api.sh`
+   everything with Swagger at `/api/admin/docs`. `scripts/tests/test-public-api.sh`
    tests it.
 4. **WAF and Vault**: every request goes through ModSecurity with the OWASP
    CRS at paranoia level 2; the few exclusions (avatar upload, PromQL queries
@@ -396,7 +396,7 @@ and content moderation AI (our moderation is rule-based, not AI).
     button in the navbar) draws 4 Recharts charts with tooltips and data
     tables, reloads when the `/bets` socket says a bet changed, and exports
     CSV, JSON and a PDF report written without a PDF library.
-    `scripts/test-analytics.sh` tests it.
+    `scripts/tests/test-analytics.sh` tests it.
 
 ## Individual Contributions
 
@@ -415,57 +415,131 @@ and content moderation AI (our moderation is rule-based, not AI).
 
 ### Rafael Matos
 
-- **Docker Compose architecture, Container Hardening & Makefile**:
-  - Multi-container architecture (`42Bet`), network isolation (`bridge`), persistent volumes, lifecycle management via `make`, `make down`, `make re`, `make clean`.
-  - Automated one-shot initialization and migration pipeline: `backend_migrate`, `backend_seed`, `postgres_app_user_init`, `prometheus-init`, `vault-data-init`, `elasticsearch_backups_init`.
-  - Container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across all Compose services, preventing privilege escalation through `setuid`/`setgid` binaries.
+- **Docker Compose Architecture, Container Hardening & Lifecycle**:
+  - Multi-container architecture (`42Bet`), network isolation (`bridge`), persistent volumes, and deterministic service lifecycle management via `Makefile`.
+  - Automated one-shot initialization and migration pipeline: `backend_migrate`, `backend_seed`, `postgres_app_user_init`, `prometheus-init`, `vault-data-init`, `vault-keys-init`, `vault-approle-init`, `elasticsearch_backups_init`, `modsec-audit-init`, `kibana_user_init`, `elasticsearch_ilm_init`.
+  - Universal container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across 100% of Compose services (28 of 28), including all 6 ephemeral init containers, preventing privilege escalation through `setuid`/`setgid` binaries.
+  - Disaster recovery preservation: Updated `make fclean` to preserve `./backups` so routine developer cleanups do not destroy automated PostgreSQL dumps and Elasticsearch snapshots.
 - **Nginx Reverse Proxy & ModSecurity WAF (OWASP CRS)**:
-  - TLS termination (HTTPS), HTTP/2, security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options) and version disclosure suppression with `server_tokens off;` (suppressing the server version from HTTP response headers).
+  - TLS termination (HTTPS with TLS 1.2/1.3), defensive security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options), version suppression with `server_tokens off;`, and backend technology suppression with `proxy_hide_header X-Powered-By;`.
+  - Dynamic DNS resolution: Configured `resolver 127.0.0.11 valid=10s` with variable-based `proxy_pass` to prevent stale IP lookups during container recreations.
   - Dedicated WebSocket proxy configurations: `/socket.io/` (real-time trading and Kraken feeds) and `/grafana/api/live/` (dedicated Grafana Live WebSocket proxy with 3600s timeouts, eliminating 400 errors and audit log flooding).
   - Content-Security-Policy: Configured and hardened; removed `'unsafe-eval'` following frontend transition to production build.
-  - WAF Tuning (OWASP CRS Paranoia Level 2): Surgical exclusions in `before-crs.conf` (PromQL, query history) and removed outbound response rule `950100` so upstream `5xx` server exceptions are preserved with accurate HTTP semantics (`500`, `502`, `503`) rather than masquerading as `403 Forbidden`.
-  - Public health endpoint hardening: Refactored `/health/status` to group services into `core` and `monitoring` while returning `200`, hiding internal system topology.
+  - WAF Tuning (OWASP CRS Paranoia Level 2): Surgical exclusions in `before-crs.conf` (avatar base64, PromQL, Grafana userstorage, Kibana login `currentURL`, Kibana session `sid`, Kibana Referer) and removed outbound response rule `950100` so upstream `5xx` server exceptions are preserved with accurate HTTP semantics (`500`, `502`, `503`) rather than masquerading as `403 Forbidden`.
+  - **Zero Inline Rules Architecture**: Migrated all legacy inline ModSecurity rules (Kibana rule `1000012` and Socket.IO rule `1000013`) into `before-crs.conf` and hardened regexes with `^/+` to normalize raw `REQUEST_URI` slashes matching Nginx path routing.
+  - Public health endpoint hardening: Refactored `/health/status` to group services into `core` and `monitoring` while returning `200`, hiding internal system topology; created independent static `/status` HTML page served directly by Nginx.
 - **HashiCorp Vault (Production Mode, AppRole & Secrets Management)**:
   - Migrated Vault from dev-mode to production with persistent Raft storage and internal TLS (`https://vault:8200`).
-  - AppRole authentication: Runtime secret injection (`DATABASE_URL`, `REDIS_URL`, JWT secret, Admin credentials) without secrets in `.env` files or images; `secret_id_ttl=0` to eliminate 24h credential expiration.
+  - Enabled `disable_mlock = false` with `IPC_LOCK` capability and unlimited `memlock` ulimit to prevent secrets in RAM from swapping to host disk.
+  - AppRole authentication: Runtime secret injection (`DATABASE_URL`, `REDIS_URL`, JWT secret, Admin credentials, Elasticsearch monitor credentials) directly into Node.js process memory without secrets in `.env` files, container environments, or images; `secret_id_ttl=0` to eliminate 24h credential expiration.
   - Idempotent Shamir init and unseal (`vault-init.sh`) with 5 shares (threshold 3); automated revocation of the root token after initial bootstrap for strict least privilege.
   - Unsealed healthcheck validation (`CMD vault status`) and resolution of startup ordering deadlock via `service_started` on `vault_init`, preventing `backend` from booting against a sealed Vault.
+- **Public Admin API & Swagger UI Integration**:
+  - Integrated OpenAPI (Swagger) documentation for the Public Admin API at `/api/admin/docs`.
+  - Resolved browser evaluation blocker: removed custom Express middleware requiring API key on initial page GET, added OpenAPI `addApiKey()` security scheme to render the interactive green "Authorize" modal button for evaluators, while enforcing backend security on all endpoints via `AdminApiKeyGuard` and Nginx rate limiting (30 req/s).
 - **Database Security & Least Privilege**:
-  - Multi-tier least privilege in PostgreSQL: Idempotent provisioning (`postgres_app_user_init`) of `app_user` with restricted DML privileges (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), removing superuser access from backend runtime and isolating DDL migrations to `backend_migrate`.
+  - Multi-tier least privilege in PostgreSQL: Idempotent provisioning (`postgres_app_user_init`) of `app_user` with restricted DML privileges (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) and `ALTER DEFAULT PRIVILEGES` for future migrations, removing superuser access from backend runtime and isolating DDL migrations to `backend_migrate`.
   - Dedicated monitoring role: Created `postgres_exporter` user granted PostgreSQL native `pg_monitor` role, providing full server performance visibility with zero access to application tables.
 - **Brute-Force & Rate Limiting Hardening**:
-  - Resolved account-based brute-force bypass: Implemented account-level Redis counter keyed on canonical `user.id`, preventing attackers from evading lockout by alternating between email and username.
+  - Dual-layer rate limiting: Leaky bucket IP limiting at Nginx (5 zones: `/auth`, `/api/admin`, `/forum`, `/health`, `/wallet`) and account-level limiting in NestJS + Redis.
+  - Resolved account-based brute-force bypass (Finding S1): Implemented account-level Redis counter keyed on canonical `user.id`, preventing attackers from evading lockout by alternating between email and username; SHA-256 hashed keys for non-existent users to avoid storing plaintext emails in Redis.
 - **Monitoring, Centralized Logging & Disaster Recovery (Prometheus, Grafana, ELK)**:
-  - Prometheus hardening: Removed unauthenticated public access (returns `404` through Nginx); all queries proxied securely via authenticated Grafana.
-  - Provisioned Grafana dashboards (`infra-status.json`), metrics exporters (`nginx_exporter`, `postgres_exporter`, `redis_exporter`, backend metrics), and alert rules.
-  - Elastic Stack (ELK): Centralized logging with Filebeat, Logstash pipeline parsing ModSecurity audit logs and application logs, and Elasticsearch with mandatory 14-day Index Lifecycle Management (**ILM** policy `42bet-logs-policy`).
+  - Prometheus hardening: Removed unauthenticated public access (returns `404` through Nginx); all queries proxied securely via authenticated Grafana with `access: proxy`.
+  - Provisioned Grafana dashboards (`infra-status.json`), metrics exporters (`nginx_exporter`, `postgres_exporter`, `redis_exporter`, backend metrics), and alert rules (`alert.rules.yml`).
+  - Elastic Stack (ELK): Centralized logging with Filebeat (project-scoped Docker autodiscover filtering strictly on 42Bet compose labels and ModSecurity audit log), Logstash pipeline parsing ModSecurity audit logs (Ruby filter extracting `ruleId`, `anomaly_score`, and severity), and single-node replica optimization (`number_of_replicas: 0`).
+  - Log Retention & Archiving: Enforced 14-day Index Lifecycle Management (**ILM** policy `42bet-logs-policy`) and 30-day Snapshot Lifecycle Management (**SLM** policy `daily-snapshots` to `./backups/elasticsearch`).
+  - Elasticsearch Least Privilege: Created dedicated `es_monitor` role with cluster `monitor` privilege only for backend health checks, stored credentials in Vault, and eliminated `ELASTIC_PASSWORD` from the backend environment.
   - Automated daily PostgreSQL backups with 7-day retention (`postgres_backup`) and tested, documented Disaster Recovery runbooks.
 - **Code reviews and pull request management**:
-  - Reviewed and merged pull requests across frontend, backend, and infrastructure branches.
+  - Reviewed, validated, and merged pull requests across frontend, backend, and infrastructure branches, ensuring code quality, security posture, and non-breaking container integration.
 - **Challenges**:
   - *Vault Production Migration & Startup Deadlock*: Moving from dev-mode to persistent Raft storage with TLS created a circular deadlock because the healthcheck originally masked sealed state (`[ $? -ne 1 ]`). Resolved by decoupling daemon readiness (`service_started` with active polling) in `vault_init` from true unsealed health (`service_healthy`) required by downstream services.
-  - *WAF Tuning vs HTTP Semantics*: Tuning OWASP CRS Paranoia 2 to eliminate false positives in PromQL and WebSocket handshakes without disabling global protections; disabling outbound rule `950100` so legitimate server errors (`500`, `502`, `503`) reach clients and metrics intact instead of masquerading as 403 blocks.
-  - *Database Least Privilege (Runtime vs. Migrations vs. Metrics)*: Segregating runtime DML (`app_user`), DDL migrations (`backend_migrate`), and metrics scraping (`postgres_exporter` with `pg_monitor`) while maintaining automated schema deployment, Prisma compatibility, and zero-downtime restarts.
+  - *WAF Tuning vs HTTP Semantics & Zero Inline Rules*: Tuning OWASP CRS Paranoia 2 to eliminate false positives in PromQL, avatar uploads, and Kibana without disabling global protections; disabling outbound rule `950100` so legitimate server errors (`500`, `502`, `503`) reach clients and metrics intact instead of masquerading as 403 blocks; refactoring inline Nginx rules into surgical `before-crs.conf` exclusions with normalized URI matching.
+  - *Database & Elasticsearch Least Privilege*: Segregating runtime DML (`app_user`), DDL migrations (`backend_migrate`), and metrics scraping (`postgres_exporter` with `pg_monitor`); decoupling the backend healthcheck from the `elastic` superuser by engineering the `es_monitor` role and Vault secret pipeline.
+  - *Swagger UI Browser Authentication*: Resolving the 401 blocker on `/api/admin/docs` by moving authentication from Express route-level middleware to OpenAPI `apiKey` security definition, allowing evaluators to load the Swagger UI in any standard browser and authenticate interactively with the "Authorize" button while keeping controller guards intact.
 
 ### Pedro Silva
 
-- NestJS backend base; authentication with JWT; users, profile, password and roles.
-- Live price feed from Kraken over WebSocket, broadcast with Socket.IO; price history from CoinGecko.
-- Challenges: <!-- TODO(Pedro) -->
+- **NestJS Backend Architecture & API Development**:
+  - Developed the core backend architecture using NestJS, TypeScript, Prisma ORM and PostgreSQL, establishing a modular structure with dedicated controllers, services, modules and DTOs.
+  - Implemented REST API endpoints following separation of concerns and dependency injection principles.
+  - Integrated Prisma Client for database access, persistence and schema management.
+  - Configured global request validation using NestJS `ValidationPipe`, with `whitelist`, `forbidNonWhitelisted` and `transform` to enforce strict DTO validation and prevent unexpected input properties.
+
+- **Authentication, Authorization & User Management**:
+  - Implemented JWT-based authentication using NestJS Passport and `JwtModule`, including login and authenticated user identification.
+  - Developed user management endpoints, including account creation, user retrieval and profile management.
+  - Implemented authentication guards and role-based access control to protect restricted API endpoints.
+  - Integrated password hashing and validation using bcrypt, ensuring credentials are not stored or compared as plaintext.
+  - Implemented authenticated profile operations, allowing users to manage their own account information without exposing unrestricted access to other users' data.
+  - Developed DTO validation rules for usernames, emails, passwords and profile-related fields using `class-validator`.
+
+- **User Profile & Avatar Management**:
+  - Implemented profile update functionality through authenticated endpoints (`/users/me`).
+  - Developed avatar update handling, including Base64 image data processing and validation.
+  - Implemented input restrictions and validation rules for avatar data, username formats and maximum field lengths.
+  - Debugged and validated profile update requests using custom HTTP requests and JWT authentication.
+
+- **Wallet System & Financial Operations**:
+  - Developed a dedicated Wallet module, including `WalletController`, `WalletService` and wallet-related DTOs.
+  - Integrated wallet persistence with Prisma and PostgreSQL.
+  - Implemented wallet balance retrieval and financial operations, including credit and debit functionality.
+  - Enforced ownership-based authorization so authenticated users can only credit or debit their own wallets, preventing manipulation of other users' balances through client-supplied user IDs.
+  - Implemented balance validation and financial operation restrictions.
+  - Defined wallet balances using integer-based storage to maintain consistency with the project's financial model.
+
+- **Real-Time Cryptocurrency Integration (Kraken & Socket.IO)**:
+  - Developed a `KrakenService` to establish and maintain a WebSocket connection with the Kraken API (`wss://ws.kraken.com/v2`).
+  - Implemented real-time subscriptions for BTC/EUR and ETH/EUR ticker channels.
+  - Processed incoming market data, including bid, ask, last traded price, volume, VWAP, daily high/low and percentage change.
+  - Implemented in-memory ticker state management, allowing other backend components to access the latest market prices.
+  - Integrated real-time price broadcasting through Socket.IO, enabling frontend clients to receive live cryptocurrency market updates.
+  - Implemented WebSocket lifecycle management, connection handling and automatic reconnection with a 5-second retry interval.
+
+- **Cryptocurrency Market Data & Historical Prices**:
+  - Integrated CoinGecko API to retrieve historical cryptocurrency market data.
+  - Combined historical market information with Kraken's real-time price feed to support market data visualization and trading-related functionality.
+
+- **Challenges & Technical Problem Solving**:
+  - **JWT Authentication & Request Authorization**: Debugged authentication failures involving JWT configuration, missing `JWT_SECRET` environment variables, token validation and unauthorized responses (`401`). Worked on ensuring authenticated user identity is correctly propagated from the JWT strategy into protected controllers.
+  - **Wallet Ownership & Authorization**: Addressed the security implications of accepting user IDs directly from API requests, moving towards deriving the wallet owner from the authenticated JWT context to prevent unauthorized balance manipulation.
+  - **NestJS WebSocket Dependency Compatibility**: Resolved npm peer dependency conflicts between NestJS 10 and `@nestjs/websockets` 11 by aligning dependencies with NestJS 10.4.22 and Socket.IO 4.8.3.
+  - **Dockerized Backend Development & Debugging**: Investigated backend compilation errors, stale Docker builds, module resolution problems, environment configuration and API routing issues.
+  - **Avatar Processing & Validation**: Debugged Base64 avatar processing and profile update requests, ensuring the backend correctly handles authenticated PATCH operations and validates incoming data.
 
 ### Duarte Araujo
 
 - React frontend: trading screen (coin selector, price display, chart, bet panel, active bets and history), login and registration, settings, forum, moderation and admin pages; integration with the backend API and Socket.IO.
-- Challenges: <!-- TODO(Duarte) -->
+- **Challenges**:
+**Problem.** At first, bets and the balance lived only in the frontend (`localStorage`). Placing a bet took money from the account, but a refresh restored the initial balance, and anyone could edit the balance from the browser console.
+**Solution.** We moved it to the backend. Bets are now handled by a `bets` module, and the balance is the `wallet` field of the `User` model. The frontend only displays it, through a `useBets` hook and a Socket.io namespace (`/bets`) that notifies the client when a bet changes or is settled.
+
+**Problem.** The frontend container was still running the Vite dev server, so we were serving a development tool in what should be a production setup.
+**Solution.** A multi-stage Docker build: a Node stage runs `npm ci && npm run build`, and a lightweight nginx stage serves only the static `dist/` folder. Vite is now used only at build time. Details that mattered:
+- There are two nginx instances: the main ModSecurity nginx (the entry point) and the one inside the frontend container.
+- With a static build there is no hot reload, so every change needs a rebuild (`docker compose up -d --build --no-deps frontend`) and a restart of the main nginx.
+- The React app has no server-side routes, so nginx falls back to `index.html`; hashed files in `/assets/` get long cache, while `index.html` is never cached.
+- Code review fixes: `npm ci` (reproducible installs from the lockfile) and `server_tokens off` (hides the nginx version).
+
+**Problem.** The token and the user are stored in `localStorage`, which can be read and edited by anyone. The stored copy can also be outdated (changed role, expired token). On top of that, a JWT is stateless and lasts one day, so a deleted user keeps working until the token expires or the page is refreshed.
+**Solution.**
+- On app load, the frontend calls `getMe` and replaces the stored copy with the database's version. If the token is invalid or expired, it logs the user out.
+- Any `401` from the bets API triggers an automatic logout ("Session expired").
+- Known limitation: for a deleted user to lose access immediately, the backend would need to check in the JWT strategy that the user still exists, and/or push an event to close the session in real time.
+
+**Problem.** An admin could not delete a user who had posts, comments, reports or moderation logs. Prisma creates required relations with `ON DELETE RESTRICT` by default, so the database refused, and the API returned a generic error.
+**Solution.** `onDelete: Cascade` on the four relations (`Post.author`, `Comment.author`, `Report.reporter`, `ModerationLog.moderator`) and a **new** migration. Applied migrations are append-only (Prisma stores their checksums), so the old migration is never edited. The service also refuses to delete admins or the requester's own account, and maps database errors to clear responses (404/409). The frontend adds an inline confirmation and hides the button for admins and for the current user.
+
+Features such as the balance deposit need both sides to agree on an endpoint contract. We separated the work: the frontend was written first (validation, modal, hook), while the backend remains the authority and must enforce the limits (min 10 / max 50 000) regardless of what the client sends. Client-side validation is only for user experience.
 
 ### Miguel Dias
 
-- **Betting engine** (`backend/src/bets`): balance, placing bets, history, and the settlement loop; new accounts start with 1000 T€ set by the server; `Bet` table and migration; `scripts/test-bets.sh`.
-- **Analytics dashboard** (module Data and Analytics, Major): `GET /users/me/analytics`, the `/bets` real-time socket, and the dashboard page with 4 charts, filters, live updates and CSV, JSON and PDF export; `scripts/test-analytics.sh`.
+- **Betting engine** (`backend/src/bets`): balance, placing bets, history, and the settlement loop; new accounts start with 0 T€, set by the server (players add play money with the deposit window made by Duarte and Pedro); `Bet` table and migration; `scripts/tests/test-bets.sh`.
+- **Analytics dashboard** (module Data and Analytics, Major): `GET /users/me/analytics`, the `/bets` real-time socket, and the dashboard page with 4 charts, filters, live updates and CSV, JSON and PDF export; `scripts/tests/test-analytics.sh`.
 - **Project audit** against the subject, and fixes for the problems that would have failed the evaluation: Filebeat not starting on hosts with umask 002, Kibana not starting with the `.env.example` values, and Grafana panels and Prometheus queries blocked by the WAF.
 - **Privacy Policy and Terms of Service** pages and the footer.
 - **Candlestick chart** like TradingView's, with TradingView Lightweight Charts: candles from Kraken through `GET /crypto/:coin/candles` (`backend/src/candles`), zoom, candle sizes, and a green or red line at the entry price of each running bet.
-- **Final version**: connected the betting screen to the server (login required, whole positive amounts only, results in real time, live 24 h price statistics), login with the email, username and avatar checks in the browser and the server, phone and tablet layout, form labels, favicon and a clean browser console; `scripts/test-users.sh`.
+- **Final version**: connected the betting screen to the server (login required, whole positive amounts only, results in real time, live 24 h price statistics), login with the email, username and avatar checks in the browser and the server, phone and tablet layout, form labels, favicon and a clean browser console; `scripts/tests/test-users.sh`.
 - **This README**.
 - Challenges:
   - My first pull request bundled too many changes across other members' areas and had to be reverted. I then split my work into small, focused pull requests and announced every change outside my area.
@@ -504,6 +578,20 @@ and content moderation AI (our moderation is rule-based, not AI).
   into a first plan and division of work, which the team then discussed and
   adjusted.
 
+- **Rafael** used AI assistants (Gemini, Claude, ChatGPT) as technical design sounding
+  boards and research companions throughout the infrastructure, cybersecurity,
+  and DevOps implementation. AI was used to explore Vault production-mode
+  configuration (Raft consensus storage, Shamir secret sharing mechanics, and
+  AppRole token lifecycles), research ModSecurity v3 / OWASP CRS v4 rule
+  interactions and regex nuances (differentiating raw `REQUEST_URI` matching
+  from Nginx normalized paths), design the PostgreSQL 3-tier least privilege
+  model and idempotent SQL scripts (`ensure-app-user.sh`), investigate Linux
+  kernel capabilities (`IPC_LOCK`, `mlock`, `no-new-privileges:true`), and
+  troubleshoot startup dependency ordering in Docker Compose. Every script,
+  configuration file, WAF rule, and pipeline was written, reviewed, tested on the
+  live stack against simulated attacks, and validated by Rafael, who understands,
+  maintains, and can explain every single line.
+
 - **Hugo** used ChatGPT throughout the development of the forum,
   moderation system and public admin API as a learning and development
   assistant. AI was used to explore architectural decisions, understand
@@ -519,6 +607,8 @@ and content moderation AI (our moderation is rule-based, not AI).
   the candlestick chart, and to draft the legal pages and this README. Every change was reviewed, run and tested on
   the real stack, and Miguel can explain and modify it.
 
+- **Duarte** used Claude for architectural decisions,helping with design ideas for the frontend part, debugging, helping correct syntax, since I had little experience with the languages used, and for explanations of certain topics.
+
 ## Known limitations
 
 - Only BTC and ETH can be bet on: they are the coins of the live Kraken feed.
@@ -529,8 +619,6 @@ and content moderation AI (our moderation is rule-based, not AI).
 - Prometheus is not published publicly through nginx (returns 404); Grafana
   proxies all PromQL queries server-side over the internal Docker network and
   requires a login. Kibana also requires authentication.
-- Filebeat reads the logs of every Docker container on the host, not only this
-  project's.
 - The certificates are self-signed, so the browser shows a warning the first time.
 - If Vault restarts independently without the init service, it enters a sealed state; Docker's healthcheck detects this (`unhealthy`) and prevents the backend from booting until `docker compose up -d vault_init` unseals it.
 

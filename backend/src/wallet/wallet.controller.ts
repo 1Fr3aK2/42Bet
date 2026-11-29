@@ -49,30 +49,28 @@ export class WalletController {
         return this.walletService.getWalletByUserId(userId);
     }
 
-    // Credit wallet (ADMIN)
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.ADMIN)
-    @Post(':userId/credit')
+    // Credit own wallet
+    @UseGuards(JwtAuthGuard)
+    @Post('credit')
     creditWallet(
-        @Param('userId', ParseIntPipe) userId: number,
+        @Request() req,
         @Body() dto: CreditWalletDto,
     ) {
         return this.walletService.creditWallet(
-            userId,
+            req.user.id,
             dto.amount,
         );
     }
 
-    // Debit wallet (ADMIN)
-    @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(Role.ADMIN)
-    @Post(':userId/debit')
+    // Debit own wallet
+    @UseGuards(JwtAuthGuard)
+    @Post('debit')
     debitWallet(
-        @Param('userId', ParseIntPipe) userId: number,
+        @Request() req,
         @Body() dto: DebitWalletDto,
     ) {
         return this.walletService.debitWallet(
-            userId,
+            req.user.id,
             dto.amount,
         );
     }

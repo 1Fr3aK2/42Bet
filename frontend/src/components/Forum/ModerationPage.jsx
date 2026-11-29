@@ -1,14 +1,34 @@
 import { useState, useEffect, useCallback } from 'react';
-import { getReports, resolveReport, getPendingContent, reviewContent } from '../../api/forum';
+import {
+  getReports,
+  resolveReport,
+  getPendingContent,
+  reviewContent,
+  getModerationLogs,
+} from '../../api/forum';
 
 const TABS = [
   { value: 'pending', label: 'Reports' },
   { value: 'flagged', label: 'Auto-flagged' },
-  { value: 'resolved', label: 'Resolved' },
+  { value: 'logs', label: 'Moderation Logs' },
 ];
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleString() : '';
+}
+
+// Label and badge colour (the post badges are reused) of each log entry.
+const LOG_ACTIONS = {
+  reported: { label: 'Reported', badge: 'pending' },
+  auto_flagged: { label: 'Auto-flagged', badge: 'pending' },
+  dismiss: { label: 'Report dismissed', badge: 'visible' },
+  approve: { label: 'Approved', badge: 'visible' },
+  remove: { label: 'Content removed', badge: 'removed' },
+};
+
+function excerpt(text, max = 200) {
+  if (!text) return '';
+  return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
 // Moderators and admins: review reported posts/comments and resolve them.
@@ -17,6 +37,7 @@ export default function ModerationPage({ token, onClose }) {
   const [reports, setReports] = useState([]);
   const [flagged, setFlagged] = useState([]); // posts/comments held by auto-moderation
   const [flaggedCount, setFlaggedCount] = useState(null); // shown on the tab
+  const [logs, setLogs] = useState([]); // moderation history
   const [notes, setNotes] = useState({}); // report id / flagged item key -> moderator note
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,6 +55,8 @@ export default function ModerationPage({ token, onClose }) {
         ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
         setFlagged(items);
         setFlaggedCount(items.length);
+      } else if (tab === 'logs') {
+        setLogs(await getModerationLogs(token));
       } else {
         setReports(await getReports(token, tab));
       }
@@ -105,7 +128,8 @@ export default function ModerationPage({ token, onClose }) {
   }
 
   const isFlaggedTab = tab === 'flagged';
-  const list = isFlaggedTab ? flagged : reports;
+  const isLogsTab = tab === 'logs';
+  const list = isFlaggedTab ? flagged : isLogsTab ? logs : reports;
 
   return (
     <div className="settings-page forum-page">
@@ -139,7 +163,7 @@ export default function ModerationPage({ token, onClose }) {
           <div className="forum-empty">
             {tab === 'pending' && 'No pending reports. All clear!'}
             {tab === 'flagged' && 'Nothing flagged by the automatic moderation.'}
-            {tab === 'resolved' && 'No resolved reports yet.'}
+            {tab === 'logs' && 'No moderation decisions yet.'}
           </div>
         ) : isFlaggedTab ? (
           <div className="forum-list">
@@ -156,6 +180,12 @@ export default function ModerationPage({ token, onClose }) {
                 />
               );
             })}
+          </div>
+        ) : isLogsTab ? (
+          <div className="forum-list">
+            {logs.map((log) => (
+              <LogCard key={log.id} log={log} />
+            ))}
           </div>
         ) : (
           <div className="forum-list">
@@ -237,6 +267,55 @@ function FlaggedCard({ item, note, onNoteChange, busy, onReview }) {
         >
           Remove {item.type}
         </button>
+      </div>
+    </div>
+  );
+}
+
+// One entry of the moderation history: what happened, to what, and who did it.
+function LogCard({ log }) {
+  const { target } = log;
+  const info = LOG_ACTIONS[log.action] || { label: log.action, badge: 'pending' };
+  const author = target ? target.authorUsername || `user #${target.authorId}` : '';
+
+  // Who removed it, and what brought it to the moderator: a user report
+  // (the log keeps the report id) or the automatic moderation.
+  let who = `By ${log.moderatorUsername || 'a deleted account'}`;
+  if (log.reportId !== null) {
+    who += ` · reported by ${log.reporterUsername || 'a deleted account'}`;
+  } else {
+    who += ' · flagged by the automatic moderation';
+  }
+
+  return (
+    <div className="report-card">
+      <div className="report-card-head">
+        <span className="report-type">{log.targetType}</span>
+        <span>{formatDate(log.createdAt)}</span>
+      </div>
+
+      <div>
+        <span className={`post-badge post-badge--${info.badge}`}>{info.label}</span>
+      </div>
+
+      {target ? (
+        <div className="report-target">
+          {log.targetType === 'post' && <h3>{target.title}</h3>}
+          <p className="report-target-content">{excerpt(target.content)}</p>
+          <div className="report-target-meta">
+            <span>by {author}</span>
+            <span className={`post-badge post-badge--${target.status}`}>{target.status}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="report-target report-target--missing">
+          This {log.targetType} no longer exists (its author deleted it).
+        </div>
+      )}
+
+      <div>
+        <div className="report-reason-label">{who}</div>
+        {log.reason && <p className="report-reason">{log.reason}</p>}
       </div>
     </div>
   );
