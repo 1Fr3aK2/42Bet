@@ -91,6 +91,14 @@ export function getPendingContent(token) {
   return request('/moderation/pending', token);
 }
 
+// Moderators and admins only: the moderation history, newest first. Each entry
+// has the action ('reported', 'auto_flagged', 'dismiss', 'remove' or 'approve'),
+// who did it and the content it was about (`target` is null if that content
+// was deleted).
+export function getModerationLogs(token) {
+  return request('/moderation/logs', token);
+}
+
 // Moderators and admins only: type is 'post' or 'comment',
 // action is 'approve' (make it visible) or 'remove', note is optional.
 export function reviewContent(token, type, id, { action, note }) {
