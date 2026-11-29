@@ -31,13 +31,6 @@ function excerpt(text, max = 200) {
   return text.length > max ? `${text.slice(0, max)}…` : text;
 }
 
-// The tab lists every decision taken by a moderator or admin, one entry per
-// action (a post reported 3 times and removed shows up 3 times):
-//   remove  - content removed (after a user report or after an auto-flag)
-//   dismiss - a report was closed and nothing was removed
-//   approve - content held by the automatic moderation was approved
-const DECISIONS = ['remove', 'dismiss', 'approve'];
-
 // Moderators and admins: review reported posts/comments and resolve them.
 export default function ModerationPage({ token, onClose }) {
   const [tab, setTab] = useState('pending');
@@ -63,7 +56,7 @@ export default function ModerationPage({ token, onClose }) {
         setFlagged(items);
         setFlaggedCount(items.length);
       } else if (tab === 'logs') {
-        setLogs((await getModerationLogs(token)).filter((log) => DECISIONS.includes(log.action)));
+        setLogs(await getModerationLogs(token));
       } else {
         setReports(await getReports(token, tab));
       }
