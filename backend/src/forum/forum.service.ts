@@ -83,7 +83,7 @@ export class ForumService {
             // getTime() returns milliseconds since the Unix epoch;
             // 86400000 ms = 24 hours, moving to the start of the next UTC day.
             // lt excludes that instant, including the entire dateTo day.
-            lt: new Date(new Date(query.dateTo).getTime() + 86400000),
+            lt: new Date(new Date(query.dateTo).getTime() + 86400000),    // Adds 24 hours to include the entire end date (getTime() converts the date into a timestamp in milliseconds, adds 24 * 60 * 60 * 1000 ms, and new Date() converts the result back into a Date object).
           }),
         },
       }),

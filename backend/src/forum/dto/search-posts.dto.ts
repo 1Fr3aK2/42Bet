@@ -52,7 +52,7 @@ export class SearchPostsDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(100)                       // Ensures the value is less than or equal to 100
+  @Max(100)                       // Ensures the value is less than or equal to 100 (protection of server resources)
   limit?: number;
 }
 
