@@ -58,7 +58,7 @@ export function placeBet(token, { coin, direction, amount }) {
 }
 
 // Checks the amount typed in the bet field before it is sent, so the player
-// sees the problem at once: a whole number of T$ between MIN_BET and MAX_BET,
+// sees the problem at once: a whole number of T€ between MIN_BET and MAX_BET,
 // and not above the balance. Returns the error message, or '' when valid.
 // The server checks everything again: this is only for the player.
 export function betAmountError(value, balance) {
