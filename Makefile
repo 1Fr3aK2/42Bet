@@ -69,6 +69,7 @@ update: check-env certs
 	@echo "Rebuilding and updating containers..."
 	@$(COMPOSE) build
 	@$(COMPOSE) up -d --remove-orphans
+	@$(COMPOSE) restart nginx
 	@echo "42Bet updated!"
 
 # 7. Modo dev local opcional (fora do Docker, se necessário)
