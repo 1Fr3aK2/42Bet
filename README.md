@@ -418,7 +418,7 @@ and content moderation AI (our moderation is rule-based, not AI).
 - **Docker Compose Architecture, Container Hardening & Lifecycle**:
   - Multi-container architecture (`42Bet`), network isolation (`bridge`), persistent volumes, and deterministic service lifecycle management via `Makefile`.
   - Automated one-shot initialization and migration pipeline: `backend_migrate`, `backend_seed`, `postgres_app_user_init`, `prometheus-init`, `vault-data-init`, `vault-keys-init`, `vault-approle-init`, `elasticsearch_backups_init`, `modsec-audit-init`, `kibana_user_init`, `kibana_dashboards_init`, `elasticsearch_ilm_init`.
-  - Universal container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across 100% of Compose services (28 of 28), including all 6 ephemeral init containers, preventing privilege escalation through `setuid`/`setgid` binaries.
+  - Universal container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across 100% of Compose services (29 of 29), including all 6 ephemeral init containers, preventing privilege escalation through `setuid`/`setgid` binaries.
   - Disaster recovery preservation: Updated `make fclean` to preserve `./backups` so routine developer cleanups do not destroy automated PostgreSQL dumps and Elasticsearch snapshots.
 - **Nginx Reverse Proxy & ModSecurity WAF (OWASP CRS)**:
   - TLS termination (HTTPS with TLS 1.2/1.3), defensive security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options), version suppression with `server_tokens off;`, and backend technology suppression with `proxy_hide_header X-Powered-By;`.

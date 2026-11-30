@@ -11,7 +11,7 @@ Ready-to-run terminal commands to verify and demonstrate **WAF/ModSecurity**, **
 docker compose ps -a
 
 # Verify no-new-privileges:true is enforced across all services
-docker compose config | grep -c "no-new-privileges: true"
+docker compose config | grep -c "no-new-privileges:true"
 
 # Verify HTTP (port 80) redirects to HTTPS (port 443)
 curl -i http://localhost/
@@ -60,16 +60,15 @@ curl -skI https://localhost/ | grep -iE "strict-transport|x-frame|x-content-type
 ## 4. Rate Limiting (Nginx)
 
 ```bash
-# Test /health (10r/s, burst 20) — burst overflow returns 429
-for i in $(seq 1 35); do
-  curl -sk -o /dev/null -w "%{http_code} " https://localhost/health
-done
+# Test /health (10r/s, burst 20) — fire 35 requests in parallel to overflow the burst
+printf 'https://localhost/health\n%.0s' $(seq 1 35) | \
+  xargs -P 35 -I{} curl -sk -o /dev/null -w "%{http_code} " {}
 echo ""
 
 # Test /auth/login (10r/m) — exceeding the limit returns 429 Too Many Requests
 for i in $(seq 1 10); do
   curl -sk -o /dev/null -w "%{http_code} " -X POST https://localhost/auth/login \
-    -H "Content-Type: application/json" -d '{"identifier":"x","password":"y"}'
+    -H "Content-Type: application/json" -d '{"username":"x","password":"y"}'
 done
 echo ""
 ```

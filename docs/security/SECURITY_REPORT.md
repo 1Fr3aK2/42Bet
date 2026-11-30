@@ -512,7 +512,7 @@ limitation:
   It has access to server-wide performance metrics and statistics, with zero access
   to user application tables.
 - ~~Container hardening (`no-new-privileges`)~~ — **resolved.**
-  `security_opt: [no-new-privileges:true]` is now enforced across all 28 Compose
+  `security_opt: [no-new-privileges:true]` is now enforced across all 29 Compose
   services, including the one-shot init containers, preventing processes from gaining
   additional privileges via setuid/setgid binaries. It does not remove capabilities
   and does not replace running as a non-root user.
@@ -558,5 +558,5 @@ limitation:
 - Dedicated Nginx proxy location for Grafana Live WebSockets (`/grafana/api/live/`)
 - Aggregated health check (`/health`, `/health/status`) and standalone status page
 - Least-privilege Postgres roles (`app_user` for backend runtime, `postgres_exporter` with `pg_monitor` for metrics), provisioned idempotently by `postgres_app_user_init` on every startup
-- Container hardening with `no-new-privileges:true` enforced across all 28 Compose services, including the init containers
+- Container hardening with `no-new-privileges:true` enforced across all 29 Compose services, including the init containers
 - Corrected `Makefile` (decoupled routine builds from full cache resets)
