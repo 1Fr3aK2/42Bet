@@ -42,7 +42,7 @@ export function betsToCsv(bets) {
   return `${[header, ...rows].map((row) => row.map(csvCell).join(',')).join('\n')}\n`;
 }
 
-// Text lines of the PDF report (at most 80 characters, plain ASCII).
+// Text lines of the PDF report (at most 80 characters: ASCII and the euro sign).
 export function reportLines({ data, filters, username }) {
   const s = data.summary;
   const rate = (r) => (r === null ? '-' : `${r} %`);
@@ -85,14 +85,20 @@ export function textToPdf(lines) {
   const margin = 50;
   const lineHeight = 14;
   const perPage = Math.floor((height - 2 * margin) / lineHeight);
-  const escape = (text) => text.replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, '?');
+  // The font uses WinAnsiEncoding (the standard Windows character set), where
+  // the euro sign is character 128, written \200 in a PDF string. Any other
+  // character outside ASCII becomes "?".
+  const escape = (text) => text
+    .replace(/[\\()]/g, '\\$&')
+    .replace(/€/g, '\\200')
+    .replace(/[^\x20-\x7e]/g, '?');
 
   const pages = [];
   for (let i = 0; i < lines.length; i += perPage) pages.push(lines.slice(i, i + perPage));
 
   // Objects 1-3: catalog, page tree, font; then one page + one content stream per page.
   const objects = [null, '<< /Type /Catalog /Pages 2 0 R >>', null,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>'];
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>'];
   const pageIds = [];
   for (const pageLines of pages) {
     const text = pageLines
@@ -107,7 +113,8 @@ export function textToPdf(lines) {
   }
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
 
-  // Everything is ASCII, so string lengths are byte offsets.
+  // Everything is ASCII (the euro sign is written as \200), so string lengths
+  // are byte offsets.
   let pdf = '%PDF-1.4\n';
   const offsets = [];
   for (let id = 1; id < objects.length; id++) {
