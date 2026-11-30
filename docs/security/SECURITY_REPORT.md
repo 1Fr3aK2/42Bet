@@ -273,8 +273,8 @@ Full reference in `nginx/template/README.md`. Highlights:
   legitimate searches to be blocked with 403. Same scoped-exclusion pattern as
   the WebSocket fix — the rule is removed only for this path, the rest of the
   WAF's SQLi protection is untouched elsewhere. The same exclusion later grew to
-  cover four more Kibana false positives (`932236`, `932240`, `942220`,
-  `934190`); all five now live in runtime rule `1000012` in `before-crs.conf`.
+  cover six more Kibana false positives (`932236`, `932240`, `942120`, `942140`,
+  `942220`, `934190`); all seven now live in runtime rule `1000012` in `before-crs.conf`.
   The reasoning for each rule is in `nginx/modsecurity/WAF_HARDENING.md`.
   A narrower rule, `1000014`, removes only the `attack-sqli` group from the
   `Referer` header under `/kibana`, because Kibana keeps its page state in the
@@ -292,11 +292,10 @@ implemented since, covering both the functional pipeline and the two
 requirements the project subject states explicitly for this module: **log
 retention/archiving policies** and **secure access to all components**.
 
-**Pipeline:** Docker container logs are collected by Filebeat (autodiscover,
-with explicit `hints.default_config` — Docker labels alone were not enough to
-trigger collection for containers without `co.elastic.logs/*` labels), shipped
-to Logstash, and indexed into Elasticsearch as
-`42bet-logs-YYYY.MM.dd`. Filebeat is built from a small custom
+**Pipeline:** Docker container logs are collected by Filebeat (Docker autodiscover
+filtering on `docker.container.labels.com.docker.compose.project.value` for
+`"42bet"` / `"transcendence"`), shipped to Logstash, and indexed into
+Elasticsearch as `42bet-logs-YYYY.MM.dd`. Filebeat is built from a small custom
 Dockerfile (`COPY --chown=root:root filebeat.yml`) rather than bind-mounted,
 after repeated friction with the file's required root ownership on every edit.
 
@@ -550,7 +549,7 @@ limitation:
 - `docs/security/SECURITY_REPORT.md` (this document) — consolidated overview
 - Working `RateLimiterService` (NestJS, reused across login, forum, and the Admin Public API)
 - `backend_migrate` and `backend_seed` services (automated, ordered database setup)
-- `elasticsearch_ilm_init` and `kibana_user_init` services (automated, idempotent ELK configuration)
+- `elasticsearch_ilm_init`, `kibana_user_init`, and `kibana_dashboards_init` services (automated, idempotent ELK configuration and dashboard provisioning)
 - `scripts/tests/test-rate-limit-reset.sh` — end-to-end test that a successful login clears the per-account counter
 - Elasticsearch daily snapshots (SLM policy `daily-snapshots`, 30-day retention), registered by `elasticsearch_ilm_init`
 - Hardened Vault deployment (real init/unseal, TLS, persisted AppRole credentials,
