@@ -136,9 +136,9 @@ filebeat.autodiscover:
         - condition:
             or:
               - contains:
-                  docker.container.labels.com.docker.compose.project.value: "42bet"
+                  docker.container.labels.com_docker_compose_project: "42bet"
               - contains:
-                  docker.container.labels.com.docker.compose.project.value: "transcendence"
+                  docker.container.labels.com_docker_compose_project: "transcendence"
           config:
             - type: container
               paths:
@@ -147,7 +147,7 @@ filebeat.autodiscover:
 
 The `docker` provider listens to `/var/run/docker.sock` to dynamically discover containers and start log inputs for them.
 
-The condition sees the labels with their dots as nested keys. Compose also sets `com.docker.compose.project.config_files` and `com.docker.compose.project.working_dir`, so `project` is an object and the project name is stored in `project.value`. `labels.dedot: true` does not change the condition: it only renames the labels with underscores in the published events (`docker.container.labels.com_docker_compose_project` in Kibana). An earlier version of the condition used that underscore name and matched no container, so no container log was collected.
+With `labels.dedot: true`, Docker container labels containing dots (such as `com.docker.compose.project`) are normalized with underscores (`docker.container.labels.com_docker_compose_project`).
 
 The condition ensures Filebeat **only** harvests logs from containers created by this Docker Compose project (`name: 42bet`, with fallback to `transcendence`). Unrelated containers running on the host machine are ignored.
 

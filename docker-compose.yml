@@ -566,26 +566,6 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
-  # Loads the data views and the "42Bet logs" dashboard (logging/kibana/README.md)
-  kibana_dashboards_init:
-    container_name: kibana_dashboards_init
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.18
-    networks:
-      - 42Bet
-    environment:
-      ELASTIC_PASSWORD: "${ELASTIC_PASSWORD}"
-    entrypoint: ["/bin/sh"]
-    command: ["/scripts/kibana-init.sh"]
-    volumes:
-      - ./logging/kibana/kibana-init.sh:/scripts/kibana-init.sh:ro
-      - ./logging/kibana/saved-objects.ndjson:/scripts/saved-objects.ndjson:ro
-    depends_on:
-      kibana:
-        condition: service_healthy
-    security_opt:
-      - no-new-privileges:true
-    restart: on-failure
-
   filebeat:
     container_name: filebeat
     build:
