@@ -20,7 +20,9 @@ kinds of failure:
 ## 1. Automated backups (already in place)
 
 The `postgres_backup` service (`docker-compose.yml`) runs continuously and calls
-`scripts/backup-postgres.sh` once every 24 hours (`sleep 86400` loop). Each run:
+`scripts/backup-postgres.sh` once every 24 hours (`sleep 86400` loop). The first
+run happens at startup, once `backend_migrate` has created the tables (its
+`depends_on`), so even the first backup contains the schema. Each run:
 
 - Produces a **plain-text SQL dump** with `pg_dump` (no custom/compressed format),
   authenticated via `PGPASSWORD`/`POSTGRES_USER`/`POSTGRES_PASSWORD` against the
