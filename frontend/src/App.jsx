@@ -50,7 +50,7 @@ export default function App() {
   // ── Balance and bets come from the server ──
   // The server checks, places, settles and pays every bet (hooks/useBets.js);
   // the page only shows the result. Guests have no balance and cannot bet.
-  const { balance, activeBets, settledBets, now, place, deposit } = useBets(token, {
+  const { balance, activeBets, settledBets, now, place, deposit, withdraw } = useBets(token, {
     onSettled: showResults,
     onExpired: () => {
       setToken(null);
@@ -167,6 +167,14 @@ export default function App() {
   async function handleDeposit(amount) {
     await deposit(amount);
     showToast(`+T€ ${amount.toLocaleString('en-US')} added to your balance`, 'win');
+  }
+
+  // The server only takes what the balance covers (T€ 1 to 50 000 per
+  // withdrawal) and answers with the new balance. A refused withdrawal throws:
+  // the window shows the message.
+  async function handleWithdraw(amount) {
+    await withdraw(amount);
+    showToast(`-T€ ${amount.toLocaleString('en-US')} withdrawn from your balance`, 'info');
   }
 
   async function handleLoginSuccess(accessToken) {
@@ -320,6 +328,7 @@ export default function App() {
         <DepositModal
           balance={balance}
           onDeposit={handleDeposit}
+          onWithdraw={handleWithdraw}
           onClose={() => setShowDeposit(false)}
         />
       )}

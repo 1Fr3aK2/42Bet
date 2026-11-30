@@ -1,42 +1,57 @@
 import { useState } from 'react';
-import { MIN_DEPOSIT, MAX_DEPOSIT, depositAmountError } from '../api/wallet';
+import {
+  MIN_DEPOSIT, MAX_DEPOSIT, depositAmountError,
+  MIN_WITHDRAWAL, MAX_WITHDRAWAL, withdrawAmountError,
+} from '../api/wallet';
 
 const QUICK_AMOUNTS = [10, 100, 500, 1000, 5000, 10000];
+const fmt = (n) => n.toLocaleString('en-US');
 
-// "Add funds" window: the money is fake, so any amount between MIN_DEPOSIT and
-// MAX_DEPOSIT is accepted. The server checks the amount again.
+// "Add funds" window, which also withdraws: the money is fake, so any amount
+// between MIN_DEPOSIT and MAX_DEPOSIT can be added, and up to the balance (at
+// most MAX_WITHDRAWAL) can be withdrawn. The server checks the amount again.
 //
 //   balance     the current balance, to preview the new one
 //   onDeposit   async (amount) => ...  sends the deposit; throws if it is refused
-export default function DepositModal({ balance, onDeposit, onClose }) {
+//   onWithdraw  async (amount) => ...  sends the withdrawal; throws if it is refused
+export default function DepositModal({ balance, onDeposit, onWithdraw, onClose }) {
   const [amount, setAmount] = useState('100');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(''); // '', 'deposit' or 'withdraw'
 
-  const validation = depositAmountError(amount);
-  const message = error || validation;
+  const value = Number(amount);
+  const depositError = depositAmountError(amount);
+  const withdrawError = withdrawAmountError(amount);
+  const coversWithdrawal = value <= balance;
+  // A problem with the amount itself (empty, not a whole number) is shown once.
+  const sameProblem = Boolean(depositError) && depositError === withdrawError;
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (validation) return;
+  async function send(action, request) {
     setError('');
-    setLoading(true);
+    setLoading(action);
     try {
-      await onDeposit(Number(amount));
+      await request(value);
       onClose();
     } catch (err) {
       setError(err.message);
     } finally {
-      setLoading(false);
+      setLoading('');
     }
+  }
+
+  // Enter in the amount field adds the funds, as before.
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!depositError) send('deposit', onDeposit);
   }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Add funds</h2>
+        <h2>Add or withdraw funds</h2>
         <p className="deposit-info">
-          Play money only. Between T€ {MIN_DEPOSIT} and T€ {MAX_DEPOSIT.toLocaleString('en-US')} per deposit.
+          Play money only. Add T€ {MIN_DEPOSIT} to T€ {fmt(MAX_DEPOSIT)} at a time, or withdraw up to
+          your balance (at most T€ {fmt(MAX_WITHDRAWAL)}).
         </p>
         <form onSubmit={handleSubmit}>
           <div className="quick-amounts">
@@ -55,11 +70,12 @@ export default function DepositModal({ balance, onDeposit, onClose }) {
             ))}
           </div>
 
+          {/* min and max: the smallest and largest amount one of the buttons accepts */}
           <input
             name="amount"
             type="number"
             inputMode="numeric"
-            min={MIN_DEPOSIT}
+            min={MIN_WITHDRAWAL}
             max={MAX_DEPOSIT}
             step="1"
             placeholder="Amount"
@@ -71,16 +87,36 @@ export default function DepositModal({ balance, onDeposit, onClose }) {
             required
           />
 
-          {!validation && (
-            <div className="deposit-summary">
-              New balance: {(balance + Number(amount)).toLocaleString('en-US')} T€
-            </div>
+          {/* One line per button: the new balance, or why the button is disabled. */}
+          {sameProblem ? (
+            <div className="modal-error">{depositError}</div>
+          ) : (
+            <>
+              <div className={depositError ? 'modal-error' : 'deposit-summary'}>
+                {depositError || `After adding: ${fmt(balance + value)} T€`}
+              </div>
+              <div className={withdrawError ? 'modal-error' : 'deposit-summary'}>
+                {withdrawError || (coversWithdrawal
+                  ? `After withdrawing: ${fmt(balance - value)} T€`
+                  : `You can withdraw at most T€ ${fmt(balance)}`)}
+              </div>
+            </>
           )}
-          {message && <div className="modal-error">{message}</div>}
+          {error && <div className="modal-error">{error}</div>}
 
-          <button type="submit" disabled={loading || Boolean(validation)}>
-            {loading ? 'Adding...' : 'Add funds'}
-          </button>
+          <div className="deposit-actions">
+            <button type="submit" disabled={loading !== '' || Boolean(depositError)}>
+              {loading === 'deposit' ? 'Adding...' : 'Add funds'}
+            </button>
+            <button
+              type="button"
+              className="withdraw-btn"
+              disabled={loading !== '' || Boolean(withdrawError) || !coversWithdrawal}
+              onClick={() => send('withdraw', onWithdraw)}
+            >
+              {loading === 'withdraw' ? 'Withdrawing...' : 'Withdraw funds'}
+            </button>
+          </div>
         </form>
         <button className="modal-close" onClick={onClose}>&times;</button>
       </div>
