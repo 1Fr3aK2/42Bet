@@ -6,9 +6,9 @@ filebeat.autodiscover:
         - condition:
             or:
               - contains:
-                  docker.container.labels.com_docker_compose_project: "42bet"
+                  docker.container.labels.com.docker.compose.project.value: "42bet"
               - contains:
-                  docker.container.labels.com_docker_compose_project: "transcendence"
+                  docker.container.labels.com.docker.compose.project.value: "transcendence"
           config:
             - type: container
               paths:
