@@ -189,15 +189,15 @@ export default function AnalyticsDashboard() {
             ))}
             <label>
               From
-              <input type="date" value={filters.from} max={filters.to || undefined} onChange={setFilter('from')} />
+              <input type="date" name="from" value={filters.from} max={filters.to || undefined} onChange={setFilter('from')} />
             </label>
             <label>
               To
-              <input type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} />
+              <input type="date" name="to" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} />
             </label>
             <label>
               Coin
-              <select value={filters.coin} onChange={setFilter('coin')}>
+              <select name="coin" value={filters.coin} onChange={setFilter('coin')}>
                 <option value="">All</option>
                 <option value="BTC">BTC</option>
                 <option value="ETH">ETH</option>
@@ -205,7 +205,7 @@ export default function AnalyticsDashboard() {
             </label>
             <label>
               Direction
-              <select value={filters.direction} onChange={setFilter('direction')}>
+              <select name="direction" value={filters.direction} onChange={setFilter('direction')}>
                 <option value="">All</option>
                 <option value="up">Up</option>
                 <option value="down">Down</option>
@@ -286,13 +286,14 @@ function Dashboard({ data }) {
             </figure>
 
             <figure className="analytics-card">
-              <figcaption className="analytics-card-title">Profit by day (€)</figcaption>
+              <figcaption className="analytics-card-title">Profit by day (T€)</figcaption>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.profitByDay}>
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="day" tickFormatter={shortDay} stroke={MUTED} fontSize={11} />
                   <YAxis stroke={MUTED} fontSize={11} width={60} tickFormatter={fmt} />
-                  <ReferenceLine y={0} stroke={MUTED} />
+                  {/* extendDomain keeps 0 on the axis, so every bar starts at zero. */}
+                  <ReferenceLine y={0} stroke={MUTED} ifOverflow="extendDomain" />
                   <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={shortDay} cursor={{ fill: '#1a1d26' }}
                     formatter={(v) => [`${signed(v)} T€`, 'Profit']} />
                   <Bar dataKey="profit" isAnimationActive={false}>

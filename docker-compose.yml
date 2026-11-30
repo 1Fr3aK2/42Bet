@@ -408,9 +408,13 @@ services:
     volumes:
       - ./backups/postgres:/backups/postgres
       - ./scripts/backup-postgres.sh:/usr/local/bin/backup-postgres.sh:ro
+    # The first backup runs at startup: wait for the migrations, otherwise it
+    # dumps a database that has no tables yet (the next one is 24 h later).
     depends_on:
       postgres:
         condition: service_healthy
+      backend_migrate:
+        condition: service_completed_successfully
     command: >
       sh -c "while true; do
         /usr/local/bin/backup-postgres.sh;

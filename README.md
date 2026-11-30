@@ -135,7 +135,6 @@ runs of these scripts.
 
 ## Team Information
 
-<!-- TODO(team): confirm the roles below; they were never written down in the repository. -->
 
 | Member | GitHub | Role(s) | Responsibilities |
 |--------|--------|---------|------------------|
