@@ -375,8 +375,9 @@ and content moderation AI (our moderation is rule-based, not AI).
 5. **ELK**: Filebeat collects the container logs and the ModSecurity audit log,
    Logstash parses them, Elasticsearch stores them with an ILM policy (deleted
    after 14 days, daily snapshots kept 30 days) and Kibana shows them behind a
-   login. Logstash writes with a dedicated user that only has the permissions
-   it needs.
+   login, in the "42Bet logs" dashboard and two data views loaded at startup
+   (`logging/kibana`). Logstash writes with a dedicated user that only has the
+   permissions it needs.
 6. **Prometheus and Grafana**: Prometheus scrapes the backend (requests and
    latency per route) and the nginx, PostgreSQL and Redis exporters, with alert
    rules for each service being down. Grafana, behind a login, shows the

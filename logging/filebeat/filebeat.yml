@@ -3,12 +3,16 @@ filebeat.autodiscover:
     - type: docker
       labels.dedot: true
       templates:
+        # The condition sees the labels with their dots as nested keys
+        # (labels.dedot only renames them in the published events). Compose
+        # also sets com.docker.compose.project.config_files and .working_dir,
+        # so "project" is an object and the project name is in project.value.
         - condition:
             or:
               - contains:
-                  docker.container.labels.com_docker_compose_project: "42bet"
+                  docker.container.labels.com.docker.compose.project.value: "42bet"
               - contains:
-                  docker.container.labels.com_docker_compose_project: "transcendence"
+                  docker.container.labels.com.docker.compose.project.value: "transcendence"
           config:
             - type: container
               paths:
