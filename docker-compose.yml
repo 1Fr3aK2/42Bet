@@ -529,8 +529,7 @@ services:
     environment:
       ELASTIC_PASSWORD: "${ELASTIC_PASSWORD}"
       ES_MONITOR_PASSWORD: "${ES_MONITOR_PASSWORD}"
-    entrypoint: ["/bin/sh"]
-    command: ["/scripts/ilm-init.sh"]
+    entrypoint: ["/bin/sh", "/scripts/ilm-init.sh"]
     volumes:
       - ./logging/elasticsearch/ilm-init.sh:/scripts/ilm-init.sh:ro
     depends_on:
@@ -573,8 +572,7 @@ services:
       - 42Bet
     environment:
       ELASTIC_PASSWORD: "${ELASTIC_PASSWORD}"
-    entrypoint: ["/bin/sh"]
-    command: ["/scripts/kibana-init.sh"]
+    entrypoint: ["/bin/sh", "/scripts/kibana-init.sh"]
     volumes:
       - ./logging/kibana/kibana-init.sh:/scripts/kibana-init.sh:ro
       - ./logging/kibana/saved-objects.ndjson:/scripts/saved-objects.ndjson:ro
