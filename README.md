@@ -503,6 +503,7 @@ and content moderation AI (our moderation is rule-based, not AI).
 ### Duarte Araujo
 
 - React frontend: trading screen (coin selector, price display, chart, bet panel, active bets and history), login and registration, settings, forum, moderation and admin pages; integration with the backend API and Socket.IO.
+- Frontend Styling with Tailwind CSS: Used Tailwind CSS to style React components and build responsive user interfaces, maintaining a consistent visual design across desktop, tablet and mobile devices. Integrated Tailwind styling with custom CSS where needed to implement the project's dark theme and component-specific layouts.
 - **Challenges**:
 **Problem.** At first, bets and the balance lived only in the frontend (`localStorage`). Placing a bet took money from the account, but a refresh restored the initial balance, and anyone could edit the balance from the browser console.
 **Solution.** We moved it to the backend. Bets are now handled by a `bets` module, and the balance is the `wallet` field of the `User` model. The frontend only displays it, through a `useBets` hook and a Socket.io namespace (`/bets`) that notifies the client when a bet changes or is settled.
