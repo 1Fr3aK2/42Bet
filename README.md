@@ -160,7 +160,6 @@ runs of these scripts.
 - **Communication**: a team group chat for daily coordination, and regular
   meetings at school.
 
-<!-- TODO(team): add any task board used (GitHub Issues, Trello...) and name the chat tool. -->
 
 ## Technical Stack
 
@@ -302,7 +301,6 @@ in `backend/prisma/migrations/`, applied automatically at startup.
 
 ## Features List
 
-<!-- TODO(team): check the names; they come from the authors of the commits in each folder. -->
 
 | Feature | Description | Member(s) |
 |---------|-------------|-----------|
@@ -327,7 +325,6 @@ in `backend/prisma/migrations/`, applied automatically at startup.
 
 ## Modules
 
-<!-- TODO(team): confirm this list together before the evaluation. Only modules that work completely are listed. -->
 
 | # | Module | Category | Type | Points | Member(s) |
 |---|--------|----------|------|--------|-----------|
@@ -400,7 +397,6 @@ and content moderation AI (our moderation is rule-based, not AI).
 
 ## Individual Contributions
 
-<!-- TODO(team): each member should check and complete their own entry, especially the challenges. -->
 
 ### Hugo Dias
 
@@ -434,9 +430,6 @@ and content moderation AI (our moderation is rule-based, not AI).
   - AppRole authentication: Runtime secret injection (`DATABASE_URL`, `REDIS_URL`, JWT secret, Admin credentials, Elasticsearch monitor credentials) directly into Node.js process memory without secrets in `.env` files, container environments, or images; `secret_id_ttl=0` to eliminate 24h credential expiration.
   - Idempotent Shamir init and unseal (`vault-init.sh`) with 5 shares (threshold 3); automated revocation of the root token after initial bootstrap for strict least privilege.
   - Unsealed healthcheck validation (`CMD vault status`) and resolution of startup ordering deadlock via `service_started` on `vault_init`, preventing `backend` from booting against a sealed Vault.
-- **Public Admin API & Swagger UI Integration**:
-  - Integrated OpenAPI (Swagger) documentation for the Public Admin API at `/api/admin/docs`.
-  - Resolved browser evaluation blocker: removed custom Express middleware requiring API key on initial page GET, added OpenAPI `addApiKey()` security scheme to render the interactive green "Authorize" modal button for evaluators, while enforcing backend security on all endpoints via `AdminApiKeyGuard` and Nginx rate limiting (30 req/s).
 - **Database Security & Least Privilege**:
   - Multi-tier least privilege in PostgreSQL: Idempotent provisioning (`postgres_app_user_init`) of `app_user` with restricted DML privileges (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) and `ALTER DEFAULT PRIVILEGES` for future migrations, removing superuser access from backend runtime and isolating DDL migrations to `backend_migrate`.
   - Dedicated monitoring role: Created `postgres_exporter` user granted PostgreSQL native `pg_monitor` role, providing full server performance visibility with zero access to application tables.
@@ -572,8 +565,6 @@ Features such as the balance deposit need both sides to agree on an endpoint con
 
 ### Use of AI
 
-<!-- TODO(team): each member adds how they used AI tools for their part. -->
-
 - **Planning**: after the first meeting, ChatGPT was used to turn the agreed idea
   into a first plan and division of work, which the team then discussed and
   adjusted.
@@ -589,8 +580,7 @@ Features such as the balance deposit need both sides to agree on an endpoint con
   kernel capabilities (`IPC_LOCK`, `mlock`, `no-new-privileges:true`), and
   troubleshoot startup dependency ordering in Docker Compose. Every script,
   configuration file, WAF rule, and pipeline was written, reviewed, tested on the
-  live stack against simulated attacks, and validated by Rafael, who understands,
-  maintains, and can explain every single line.
+  live stack against simulated attacks, and validated by Rafael.
 
 - **Hugo** used ChatGPT throughout the development of the forum,
   moderation system and public admin API as a learning and development
