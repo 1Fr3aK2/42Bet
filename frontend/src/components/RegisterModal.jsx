@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { registerUser } from '../api/users';
 import { loginUser } from '../api/auth';
+import { modal } from './modalStyles';
 
 export default function RegisterModal({ onClose, onSuccess }) {
   const [form, setForm] = useState({ username: '', email: '', password: '' });
@@ -36,18 +37,18 @@ export default function RegisterModal({ onClose, onSuccess }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Register</h2>
-        <form onSubmit={handleSubmit}>
+    <div className={modal.overlay} onClick={onClose}>
+      <div className={modal.box} onClick={(e) => e.stopPropagation()}>
+        <h2 className={modal.title}>Register</h2>
+        <form className={modal.form} onSubmit={handleSubmit}>
           {/* Same username rule as the backend (backend/src/users/user-rules.ts) */}
-          <input name="username" placeholder="Username" aria-label="Username" autoComplete="username" value={form.username} onChange={handleChange} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.\-]{3,20}" title="3 to 20 letters, digits, _ . or -" />
-          <input name="email" type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={form.email} onChange={handleChange} required />
-          <input name="password" type="password" placeholder="Password (8+ characters)" aria-label="Password" autoComplete="new-password" value={form.password} onChange={handleChange} required minLength={8} />
-          {error && <div className="modal-error">{error}</div>}
-          <button type="submit" disabled={loading}>{loading ? 'Registering...' : 'Register'}</button>
+          <input className={modal.field} name="username" placeholder="Username" aria-label="Username" autoComplete="username" value={form.username} onChange={handleChange} required minLength={3} maxLength={20} pattern="[A-Za-z0-9_.\-]{3,20}" title="3 to 20 letters, digits, _ . or -" />
+          <input className={modal.field} name="email" type="email" placeholder="Email" aria-label="Email" autoComplete="email" value={form.email} onChange={handleChange} required />
+          <input className={modal.field} name="password" type="password" placeholder="Password (8+ characters)" aria-label="Password" autoComplete="new-password" value={form.password} onChange={handleChange} required minLength={8} />
+          {error && <div className={modal.error}>{error}</div>}
+          <button className={modal.submit} type="submit" disabled={loading}>{loading ? 'Registering...' : 'Register'}</button>
         </form>
-        <button className="modal-close" aria-label="Close" onClick={onClose}>×</button>
+        <button className={modal.close} aria-label="Close" onClick={onClose}>×</button>
       </div>
     </div>
   );

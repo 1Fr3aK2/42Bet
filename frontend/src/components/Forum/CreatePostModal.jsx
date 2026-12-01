@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPost } from '../../api/forum';
+import { modal } from '../modalStyles';
 
 export default function CreatePostModal({ token, onClose, onCreated }) {
   const [form, setForm] = useState({ title: '', content: '' });
@@ -26,11 +27,12 @@ export default function CreatePostModal({ token, onClose, onCreated }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>New post</h2>
-        <form onSubmit={handleSubmit}>
+    <div className={modal.overlay} onClick={onClose}>
+      <div className={modal.box} onClick={(e) => e.stopPropagation()}>
+        <h2 className={modal.title}>New post</h2>
+        <form className={modal.form} onSubmit={handleSubmit}>
           <input
+            className={modal.field}
             name="title"
             placeholder="Title"
             aria-label="Title"
@@ -40,6 +42,7 @@ export default function CreatePostModal({ token, onClose, onCreated }) {
             required
           />
           <textarea
+            className={`${modal.field} resize-y`}
             name="content"
             placeholder="What's on your mind?"
             aria-label="Post content"
@@ -49,10 +52,10 @@ export default function CreatePostModal({ token, onClose, onCreated }) {
             rows={6}
             required
           />
-          {error && <div className="modal-error">{error}</div>}
-          <button type="submit" disabled={loading}>{loading ? 'Posting...' : 'Post'}</button>
+          {error && <div className={modal.error}>{error}</div>}
+          <button className={modal.submit} type="submit" disabled={loading}>{loading ? 'Posting...' : 'Post'}</button>
         </form>
-        <button className="modal-close" onClick={onClose}>×</button>
+        <button className={modal.close} onClick={onClose}>×</button>
       </div>
     </div>
   );

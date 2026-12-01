@@ -3,7 +3,7 @@ export default function PrivacyPolicy() {
   return (
     <article>
       <h1 id="legal-title" tabIndex={-1}>Privacy Policy</h1>
-      <p className="legal-updated">Last updated: 29 October 2026</p>
+      <p className="mb-6! text-[13px] text-steel">Last updated: 29 October 2026</p>
 
       <p>
         42Bet is a student project of the 42 Lisboa curriculum: a crypto price

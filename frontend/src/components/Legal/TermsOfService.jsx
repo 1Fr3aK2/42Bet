@@ -3,7 +3,7 @@ export default function TermsOfService() {
   return (
     <article>
       <h1 id="legal-title" tabIndex={-1}>Terms of Service</h1>
-      <p className="legal-updated">Last updated: 29 October 2026</p>
+      <p className="mb-6! text-[13px] text-steel">Last updated: 29 October 2026</p>
 
       <p>
         These terms apply to everyone who uses 42Bet. By creating an account or using

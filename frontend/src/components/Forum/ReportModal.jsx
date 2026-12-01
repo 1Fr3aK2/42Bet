@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createReport } from '../../api/forum';
+import { modal } from '../modalStyles';
 
 export default function ReportModal({ token, targetType, targetId, onClose }) {
   const [reason, setReason] = useState('');
@@ -22,14 +23,15 @@ export default function ReportModal({ token, targetType, targetId, onClose }) {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>Report {targetType}</h2>
+    <div className={modal.overlay} onClick={onClose}>
+      <div className={modal.box} onClick={(e) => e.stopPropagation()}>
+        <h2 className={modal.title}>Report {targetType}</h2>
         {done ? (
-          <p>Thanks — this has been reported to the moderators.</p>
+          <p className={modal.text}>Thanks — this has been reported to the moderators.</p>
         ) : (
-          <form onSubmit={handleSubmit}>
+          <form className={modal.form} onSubmit={handleSubmit}>
             <textarea
+              className={`${modal.field} resize-y`}
               placeholder="Why are you reporting this?"
               aria-label="Reason for the report"
               value={reason}
@@ -38,11 +40,11 @@ export default function ReportModal({ token, targetType, targetId, onClose }) {
               rows={4}
               required
             />
-            {error && <div className="modal-error">{error}</div>}
-            <button type="submit" disabled={loading}>{loading ? 'Submitting...' : 'Submit report'}</button>
+            {error && <div className={modal.error}>{error}</div>}
+            <button className={modal.submit} type="submit" disabled={loading}>{loading ? 'Submitting...' : 'Submit report'}</button>
           </form>
         )}
-        <button className="modal-close" onClick={onClose}>×</button>
+        <button className={modal.close} onClick={onClose}>×</button>
       </div>
     </div>
   );
