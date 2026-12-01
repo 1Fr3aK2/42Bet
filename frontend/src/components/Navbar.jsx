@@ -54,7 +54,7 @@ export default function Navbar({ balance, onRegisterClick, onLoginClick, onSetti
               </span>
             </div>
 
-            <button className={ICON_BTN} title="Add funds" aria-label="Add funds" onClick={onDepositClick}>
+            <button className={ICON_BTN} title="Add or withdraw funds" aria-label="Add or withdraw funds" onClick={onDepositClick}>
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
               </svg>

@@ -311,7 +311,8 @@ function Dashboard({ data }) {
                   <CartesianGrid stroke={GRID} vertical={false} />
                   <XAxis dataKey="day" tickFormatter={shortDay} stroke={MUTED} fontSize={11} />
                   <YAxis stroke={MUTED} fontSize={11} width={60} tickFormatter={fmt} />
-                  <ReferenceLine y={0} stroke={MUTED} />
+                  {/* extendDomain keeps 0 on the axis, so every bar starts at zero. */}
+                  <ReferenceLine y={0} stroke={MUTED} ifOverflow="extendDomain" />
                   <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={shortDay} cursor={{ fill: '#1a1d26' }}
                     formatter={(v) => [`${signed(v)} T€`, 'Profit']} />
                   <Bar dataKey="profit" isAnimationActive={false}>

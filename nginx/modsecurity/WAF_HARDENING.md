@@ -68,7 +68,7 @@ a configuration-time directive, mount a file on
 | `1000009` | Grafana Explore `panes` argument: SQL-injection and command-injection groups excluded on `/grafana/explore` only (reload with F5) |
 | `1000010` | Grafana Explore query history: PromQL field of `POST /grafana/api/query-history` (`queries.array_0.expr`) |
 | `1000011` | Kibana login `currentURL` field: rule `920230` only, on `/kibana/internal/security/login` (`ARGS:json.currentURL`) |
-| `1000012` | Kibana internal API and query exclusions: rules `932236`, `932240`, `942220`, `942340`, `934190` on every request under `/kibana` (whole rules, not one target) |
+| `1000012` | Kibana internal API and query exclusions: rules `932236`, `932240`, `942120`, `942140`, `942220`, `942340`, `934190` on every request under `/kibana` (whole rules, not one target) |
 | `1000013` | Socket.IO WebSocket/polling exclusion: rule `920420` on every request under `/socket.io` |
 | `1000014` | Kibana `Referer` header: SQL-injection group excluded on `/kibana/` requests only (page state in the URL) |
 
@@ -468,29 +468,33 @@ SecRule REQUEST_URI "@rx ^/+kibana(/|\?|$)" \
   t:none,\
   ctl:ruleRemoveById=932236,\
   ctl:ruleRemoveById=932240,\
+  ctl:ruleRemoveById=942120,\
+  ctl:ruleRemoveById=942140,\
   ctl:ruleRemoveById=942220,\
   ctl:ruleRemoveById=942340,\
   ctl:ruleRemoveById=934190"
 ```
 
-**Symptom:** When navigating Kibana dashboards, saving objects, or running search filters, requests to internal Kibana APIs produced false positives under Paranoia Level 2.
+**Symptom:** When navigating Kibana dashboards, saving objects, running search filters, or opening **Field statistics** in Discover, requests to internal Kibana APIs produced false positives under Paranoia Level 2.
 
 **Cause:** Kibana's frontend communicates with its Node.js backend using internal query DSLs, Lucene expressions, complex nested JSON states, and URL parameters. Several CRS rules match harmless query fragments:
 - `932236`, `932240`: Unix command injection patterns matched in internal query structures, session tokens, and variables.
+- `942120`: SQL operator `||` matched in Elasticsearch date format strings (`epoch_millis||strict_date_optional_time`) sent to `/kibana/internal/bsearch` and `/kibana/internal/data_views/_fields_for_wildcard`.
+- `942140`: Common DB names (`schema_name`) matched in Docker label field names such as `docker.container.labels.org_label-schema_name` sent to `/kibana/internal/bsearch`.
 - `942340`: SQL injection via libinjection matched in search queries and filter DSLs containing wildcards or quotes.
 - `942220`: Integer overflow detection triggered by large epoch millisecond timestamps and numeric offsets.
 - `934190`: Server-Side Request Forgery (SSRF) detection triggered by scheme-less `localhost/` inside `currentURL` redirection hints.
 
 Previously, these were disabled via inline `modsecurity_rules` inside Nginx's `location /kibana/` block. Migrating them to rule `1000012` in `before-crs.conf` brings all WAF customizations into a single, versioned, runtime exclusion file.
 
-**Fix:** Rule `1000012` disables these five specific rules for requests whose URI path starts with `/kibana` using `@rx ^/+kibana(/|\?|$)`. The leading `/+` matches repeated slashes (e.g. `//kibana/`), mirroring how Nginx normalizes the URI before choosing a `location`, because ModSecurity's `REQUEST_URI` is the raw URI. The regex also matches `/kibana` and `/kibana?...` (without the trailing slash), which the old `location /kibana/` did not.
+**Fix:** Rule `1000012` disables these seven specific rules for requests whose URI path starts with `/kibana` using `@rx ^/+kibana(/|\?|$)`. The leading `/+` matches repeated slashes (e.g. `//kibana/`), mirroring how Nginx normalizes the URI before choosing a `location`, because ModSecurity's `REQUEST_URI` is the raw URI. The regex also matches `/kibana` and `/kibana?...` (without the trailing slash), which the old `location /kibana/` did not.
 
-**Trade-off:** unlike the target-scoped exclusions above (`1000005`, `1000011`), this rule uses `ctl:ruleRemoveById`, so the five rules are removed for **every field of every request under `/kibana`**, not for one target. This is the same behavior the inline `modsecurity_rules` block had; migrating it did not widen or narrow it. If the audit log shows that a single field is responsible for a rule, prefer replacing that rule with a `ruleRemoveTargetById` for that field, as was done for the `sid` cookie and `currentURL`.
+**Trade-off:** unlike the target-scoped exclusions above (`1000005`, `1000011`), this rule uses `ctl:ruleRemoveById`, so the seven rules are removed for **every field of every request under `/kibana`**, not for one target. This is the same behavior the inline `modsecurity_rules` block had; migrating it did not widen or narrow it. If the audit log shows that a single field is responsible for a rule, prefer replacing that rule with a `ruleRemoveTargetById` for that field, as was done for the `sid` cookie and `currentURL`.
 
 What keeps this safe:
-- **Scope limited to `/kibana`.** These five rules remain fully active for all other routes (frontend, backend, forum, auth, admin API).
+- **Scope limited to `/kibana`.** These seven rules remain fully active for all other routes (frontend, backend, forum, auth, admin API).
 - **Other CRS rules remain active on Kibana.** XSS rules (941xxx), Local File Inclusion, Remote File Inclusion, and scanner detection continue to inspect all Kibana requests.
-- **Kibana is authenticated.** Apart from the login endpoint itself (which is pre-authentication and is also covered by this exclusion), requests need a valid Kibana session. The exclusion only removes five rules; it does not open any route.
+- **Kibana is authenticated.** Apart from the login endpoint itself (which is pre-authentication and is also covered by this exclusion), requests need a valid Kibana session. The exclusion only removes seven rules; it does not open any route.
 - **Dedicated exclusions remain intact.** Specific targets continue to have surgical overrides (`1000005` for the `sid` cookie, `1000011` for `currentURL`).
 
 ## `before-crs.conf` — Socket.IO traffic (Rule 1000013)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { getBalance, getBets, placeBet } from '../api/bets';
-import { depositFunds } from '../api/wallet';
+import { depositFunds, withdrawFunds } from '../api/wallet';
 
 // The logged-in user's balance and bets, as the server has them. The server
 // places, settles and pays every bet (backend/src/bets); this hook reads the
@@ -108,7 +108,26 @@ export default function useBets(token, { onSettled, onExpired }) {
     [token],
   );
 
-  return { balance, activeBets, settledBets, now, place, deposit };
+  // Takes money out of the account. The server only debits what the balance
+  // covers and answers with the new balance, shown at once; a refused
+  // withdrawal throws an Error with the server's message, and the balance is
+  // reloaded, because it may have changed elsewhere (another tab, a bet).
+  const withdraw = useCallback(
+    async (amount) => {
+      try {
+        const result = await withdrawFunds(token, amount);
+        setBalance(result.wallet);
+        return result.wallet;
+      } catch (error) {
+        if (error.status === 401) callbacks.current.onExpired?.();
+        else load();
+        throw error;
+      }
+    },
+    [token, load],
+  );
+
+  return { balance, activeBets, settledBets, now, place, deposit, withdraw };
 }
 
 // Whole seconds left before the server settles the bet.

@@ -408,9 +408,13 @@ services:
     volumes:
       - ./backups/postgres:/backups/postgres
       - ./scripts/backup-postgres.sh:/usr/local/bin/backup-postgres.sh:ro
+    # The first backup runs at startup: wait for the migrations, otherwise it
+    # dumps a database that has no tables yet (the next one is 24 h later).
     depends_on:
       postgres:
         condition: service_healthy
+      backend_migrate:
+        condition: service_completed_successfully
     command: >
       sh -c "while true; do
         /usr/local/bin/backup-postgres.sh;
@@ -525,8 +529,7 @@ services:
     environment:
       ELASTIC_PASSWORD: "${ELASTIC_PASSWORD}"
       ES_MONITOR_PASSWORD: "${ES_MONITOR_PASSWORD}"
-    entrypoint: ["/bin/sh"]
-    command: ["/scripts/ilm-init.sh"]
+    entrypoint: ["/bin/sh", "/scripts/ilm-init.sh"]
     volumes:
       - ./logging/elasticsearch/ilm-init.sh:/scripts/ilm-init.sh:ro
     depends_on:
@@ -561,6 +564,24 @@ services:
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+  kibana_dashboards_init:
+    container_name: kibana_dashboards_init
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.18
+    networks:
+      - 42Bet
+    environment:
+      ELASTIC_PASSWORD: "${ELASTIC_PASSWORD}"
+    entrypoint: ["/bin/sh", "/scripts/kibana-init.sh"]
+    volumes:
+      - ./logging/kibana/kibana-init.sh:/scripts/kibana-init.sh:ro
+      - ./logging/kibana/saved-objects.ndjson:/scripts/saved-objects.ndjson:ro
+    depends_on:
+      kibana:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: on-failure
 
   filebeat:
     container_name: filebeat

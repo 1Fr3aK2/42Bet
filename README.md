@@ -135,7 +135,6 @@ runs of these scripts.
 
 ## Team Information
 
-<!-- TODO(team): confirm the roles below; they were never written down in the repository. -->
 
 | Member | GitHub | Role(s) | Responsibilities |
 |--------|--------|---------|------------------|
@@ -375,8 +374,9 @@ and content moderation AI (our moderation is rule-based, not AI).
 5. **ELK**: Filebeat collects the container logs and the ModSecurity audit log,
    Logstash parses them, Elasticsearch stores them with an ILM policy (deleted
    after 14 days, daily snapshots kept 30 days) and Kibana shows them behind a
-   login. Logstash writes with a dedicated user that only has the permissions
-   it needs.
+   login with pre-provisioned data views (`42bet-logs-*`, `waf-audit-*`) and
+   the **42Bet logs** dashboard (`kibana_dashboards_init`). Logstash writes with
+   a dedicated user that only has the permissions it needs.
 6. **Prometheus and Grafana**: Prometheus scrapes the backend (requests and
    latency per route) and the nginx, PostgreSQL and Redis exporters, with alert
    rules for each service being down. Grafana, behind a login, shows the
@@ -417,8 +417,8 @@ and content moderation AI (our moderation is rule-based, not AI).
 
 - **Docker Compose Architecture, Container Hardening & Lifecycle**:
   - Multi-container architecture (`42Bet`), network isolation (`bridge`), persistent volumes, and deterministic service lifecycle management via `Makefile`.
-  - Automated one-shot initialization and migration pipeline: `backend_migrate`, `backend_seed`, `postgres_app_user_init`, `prometheus-init`, `vault-data-init`, `vault-keys-init`, `vault-approle-init`, `elasticsearch_backups_init`, `modsec-audit-init`, `kibana_user_init`, `elasticsearch_ilm_init`.
-  - Universal container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across 100% of Compose services (28 of 28), including all 6 ephemeral init containers, preventing privilege escalation through `setuid`/`setgid` binaries.
+  - Automated one-shot initialization and migration pipeline: `backend_migrate`, `backend_seed`, `postgres_app_user_init`, `prometheus-init`, `vault-data-init`, `vault-keys-init`, `vault-approle-init`, `elasticsearch_backups_init`, `modsec-audit-init`, `kibana_user_init`, `kibana_dashboards_init`, `elasticsearch_ilm_init`.
+  - Universal container privilege hardening: Enforced `security_opt: [no-new-privileges:true]` across 100% of Compose services (29 of 29), including all 6 ephemeral init containers, preventing privilege escalation through `setuid`/`setgid` binaries.
   - Disaster recovery preservation: Updated `make fclean` to preserve `./backups` so routine developer cleanups do not destroy automated PostgreSQL dumps and Elasticsearch snapshots.
 - **Nginx Reverse Proxy & ModSecurity WAF (OWASP CRS)**:
   - TLS termination (HTTPS with TLS 1.2/1.3), defensive security headers (HSTS, CSP, X-Frame-Options, X-Content-Type-Options), version suppression with `server_tokens off;`, and backend technology suppression with `proxy_hide_header X-Powered-By;`.
