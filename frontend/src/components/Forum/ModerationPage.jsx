@@ -6,6 +6,25 @@ import {
   reviewContent,
   getModerationLogs,
 } from '../../api/forum';
+import { forum, badge } from '../forumStyles';
+
+// Tailwind classes of the cards of this page
+const CARD = 'flex flex-col gap-3.5 rounded-lg border border-rim bg-surface px-[18px] py-4 max-[600px]:p-3.5';
+const CARD_HEAD = 'flex items-center justify-between gap-2 text-[12px] text-faint';
+const CARD_TYPE = 'font-bold uppercase tracking-[0.08em] text-gold';
+const TARGET = 'rounded-md border border-rim bg-night px-3.5 py-3';
+const TARGET_MISSING = `${TARGET} text-[14px] italic text-faint`;
+const TARGET_TEXT = 'whitespace-pre-wrap break-words text-[14px] leading-normal text-fog';
+const TARGET_META = 'mt-2 flex items-center gap-2 text-[12px] text-faint';
+const LABEL = 'mb-1 text-[11px] uppercase tracking-[0.08em] text-faint';
+const REASON = 'whitespace-pre-wrap break-words text-[14px] text-soft';
+const NOTE_INPUT = 'w-full resize-y rounded-md border border-stroke bg-night px-3 py-2 text-[14px] text-soft [font-family:inherit] focus:border-gold focus:outline-none';
+const ACTIONS = 'flex flex-wrap gap-2.5';
+const TAB = 'cursor-pointer rounded-md border px-4 py-2 text-[14px]';
+const tabColors = (active) =>
+  active
+    ? 'border-gold bg-gold font-semibold text-night'
+    : 'border-stroke bg-transparent text-silver hover:border-[#3a4458] hover:text-soft';
 
 const TABS = [
   { value: 'pending', label: 'Reports' },
@@ -132,41 +151,41 @@ export default function ModerationPage({ token, onClose }) {
   const list = isFlaggedTab ? flagged : isLogsTab ? logs : reports;
 
   return (
-    <div className="settings-page forum-page">
-      <button className="settings-close" onClick={onClose}>×</button>
+    <div className={forum.page}>
+      <button className={forum.close} onClick={onClose}>×</button>
 
-      <div className="forum-container">
-        <div className="forum-header">
-          <h1>Moderation</h1>
+      <div className={forum.container}>
+        <div className={forum.header}>
+          <h1 className={forum.title}>Moderation</h1>
         </div>
 
-        <div className="mod-tabs">
+        <div className="mb-5 flex gap-2">
           {TABS.map((t) => (
             <button
               key={t.value}
-              className={`mod-tab ${tab === t.value ? 'active' : ''}`}
+              className={`${TAB} ${tabColors(tab === t.value)}`}
               onClick={() => setTab(t.value)}
             >
               {t.label}
               {t.value === 'flagged' && flaggedCount > 0 && (
-                <span className="mod-tab-count">{flaggedCount}</span>
+                <span className="ml-1.5 inline-block min-w-[18px] rounded-[9px] bg-accent px-1.5 py-px text-center text-[11px] font-bold text-[#111]">{flaggedCount}</span>
               )}
             </button>
           ))}
         </div>
 
-        {error && <div className="modal-error">{error}</div>}
+        {error && <div className={forum.error}>{error}</div>}
 
         {loading ? (
-          <div className="forum-empty">Loading...</div>
+          <div className={forum.empty}>Loading...</div>
         ) : list.length === 0 ? (
-          <div className="forum-empty">
+          <div className={forum.empty}>
             {tab === 'pending' && 'No pending reports. All clear!'}
             {tab === 'flagged' && 'Nothing flagged by the automatic moderation.'}
             {tab === 'logs' && 'No moderation decisions yet.'}
           </div>
         ) : isFlaggedTab ? (
-          <div className="forum-list">
+          <div className={forum.list}>
             {flagged.map((item) => {
               const key = `${item.type}-${item.id}`;
               return (
@@ -182,13 +201,13 @@ export default function ModerationPage({ token, onClose }) {
             })}
           </div>
         ) : isLogsTab ? (
-          <div className="forum-list">
+          <div className={forum.list}>
             {logs.map((log) => (
               <LogCard key={log.id} log={log} />
             ))}
           </div>
         ) : (
-          <div className="forum-list">
+          <div className={forum.list}>
             {reports.map((report) => (
               <ReportCard
                 key={report.id}
@@ -214,41 +233,41 @@ function FlaggedCard({ item, note, onNoteChange, busy, onReview }) {
     typeof item.moderationScore === 'number' ? item.moderationScore.toFixed(2) : null;
 
   return (
-    <div className="report-card">
-      <div className="report-card-head">
-        <span className="report-type">{item.type}</span>
+    <div className={CARD}>
+      <div className={CARD_HEAD}>
+        <span className={CARD_TYPE}>{item.type}</span>
         <span>{formatDate(item.createdAt)}</span>
       </div>
 
-      <div className="report-target">
+      <div className={TARGET}>
         {item.type === 'post' && <h3>{item.title}</h3>}
         {item.type === 'comment' && item.postTitle && (
-          <div className="report-reason-label">On post: {item.postTitle}</div>
+          <div className={LABEL}>On post: {item.postTitle}</div>
         )}
-        <p className="report-target-content">{item.content}</p>
-        <div className="report-target-meta">
+        <p className={TARGET_TEXT}>{item.content}</p>
+        <div className={TARGET_META}>
           <span>by {author}</span>
-          <span className="post-badge post-badge--pending">awaiting review</span>
+          <span className={badge('pending')}>awaiting review</span>
         </div>
       </div>
 
       <div>
-        <div className="report-reason-label">
+        <div className={LABEL}>
           Flagged automatically{score && ` · score ${score}`}
         </div>
         {reasons.length > 0 ? (
-          <div className="flag-reasons">
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
             {reasons.map((reason) => (
-              <span className="flag-reason" key={reason}>{reason}</span>
+              <span className="rounded-[10px] bg-[#3a2f16] px-[9px] py-[3px] text-[12px] text-gold" key={reason}>{reason}</span>
             ))}
           </div>
         ) : (
-          <p className="report-reason">No reason recorded.</p>
+          <p className={REASON}>No reason recorded.</p>
         )}
       </div>
 
       <textarea
-        className="report-note-input"
+        className={NOTE_INPUT}
         placeholder="Note for the moderation log (optional)"
         aria-label="Note for the moderation log (optional)"
         value={note}
@@ -256,12 +275,12 @@ function FlaggedCard({ item, note, onNoteChange, busy, onReview }) {
         maxLength={500}
         rows={2}
       />
-      <div className="report-actions">
-        <button className="mod-btn" disabled={busy} onClick={() => onReview('approve')}>
+      <div className={ACTIONS}>
+        <button className={forum.modBtn} disabled={busy} onClick={() => onReview('approve')}>
           Approve (make visible)
         </button>
         <button
-          className="mod-btn mod-btn--danger"
+          className={forum.modBtnDanger}
           disabled={busy}
           onClick={() => onReview('remove')}
         >
@@ -288,34 +307,34 @@ function LogCard({ log }) {
   }
 
   return (
-    <div className="report-card">
-      <div className="report-card-head">
-        <span className="report-type">{log.targetType}</span>
+    <div className={CARD}>
+      <div className={CARD_HEAD}>
+        <span className={CARD_TYPE}>{log.targetType}</span>
         <span>{formatDate(log.createdAt)}</span>
       </div>
 
       <div>
-        <span className={`post-badge post-badge--${info.badge}`}>{info.label}</span>
+        <span className={badge(info.badge)}>{info.label}</span>
       </div>
 
       {target ? (
-        <div className="report-target">
+        <div className={TARGET}>
           {log.targetType === 'post' && <h3>{target.title}</h3>}
-          <p className="report-target-content">{excerpt(target.content)}</p>
-          <div className="report-target-meta">
+          <p className={TARGET_TEXT}>{excerpt(target.content)}</p>
+          <div className={TARGET_META}>
             <span>by {author}</span>
-            <span className={`post-badge post-badge--${target.status}`}>{target.status}</span>
+            <span className={badge(target.status)}>{target.status}</span>
           </div>
         </div>
       ) : (
-        <div className="report-target report-target--missing">
+        <div className={TARGET_MISSING}>
           This {log.targetType} no longer exists (its author deleted it).
         </div>
       )}
 
       <div>
-        <div className="report-reason-label">{who}</div>
-        {log.reason && <p className="report-reason">{log.reason}</p>}
+        <div className={LABEL}>{who}</div>
+        {log.reason && <p className={REASON}>{log.reason}</p>}
       </div>
     </div>
   );
@@ -331,36 +350,36 @@ function ReportCard({ report, note, onNoteChange, busy, onResolve }) {
   const moderator = report.moderatorUsername || `user #${report.moderatorId}`;
 
   return (
-    <div className="report-card">
-      <div className="report-card-head">
-        <span className="report-type">{report.targetType}</span>
+    <div className={CARD}>
+      <div className={CARD_HEAD}>
+        <span className={CARD_TYPE}>{report.targetType}</span>
         <span>{formatDate(report.createdAt)}</span>
       </div>
 
       {missing ? (
-        <div className="report-target report-target--missing">
+        <div className={TARGET_MISSING}>
           This {report.targetType} no longer exists (its author deleted it).
         </div>
       ) : (
-        <div className="report-target">
+        <div className={TARGET}>
           {report.targetType === 'post' && <h3>{target.title}</h3>}
-          <p className="report-target-content">{target.content}</p>
-          <div className="report-target-meta">
+          <p className={TARGET_TEXT}>{target.content}</p>
+          <div className={TARGET_META}>
             <span>by {author}</span>
-            <span className={`post-badge post-badge--${target.status}`}>{target.status}</span>
+            <span className={badge(target.status)}>{target.status}</span>
           </div>
         </div>
       )}
 
       <div>
-        <div className="report-reason-label">Reported by {reporter}</div>
-        <p className="report-reason">{report.reason}</p>
+        <div className={LABEL}>Reported by {reporter}</div>
+        <p className={REASON}>{report.reason}</p>
       </div>
 
       {isPending ? (
         <>
           <textarea
-            className="report-note-input"
+            className={NOTE_INPUT}
             placeholder="Note for the moderation log (optional)"
             aria-label="Note for the moderation log (optional)"
             value={note}
@@ -368,26 +387,26 @@ function ReportCard({ report, note, onNoteChange, busy, onResolve }) {
             maxLength={500}
             rows={2}
           />
-          <div className="report-actions">
+          <div className={ACTIONS}>
             {missing && (
-              <button className="mod-btn" disabled={busy} onClick={() => onResolve('dismiss')}>
+              <button className={forum.modBtn} disabled={busy} onClick={() => onResolve('dismiss')}>
                 Close report
               </button>
             )}
 
             {alreadyRemoved && (
-              <button className="mod-btn" disabled={busy} onClick={() => onResolve('remove')}>
+              <button className={forum.modBtn} disabled={busy} onClick={() => onResolve('remove')}>
                 Close report (already removed)
               </button>
             )}
 
             {!missing && !alreadyRemoved && (
               <>
-                <button className="mod-btn" disabled={busy} onClick={() => onResolve('dismiss')}>
+                <button className={forum.modBtn} disabled={busy} onClick={() => onResolve('dismiss')}>
                   Dismiss report
                 </button>
                 <button
-                  className="mod-btn mod-btn--danger"
+                  className={forum.modBtnDanger}
                   disabled={busy}
                   onClick={() => onResolve('remove')}
                 >
@@ -398,11 +417,11 @@ function ReportCard({ report, note, onNoteChange, busy, onResolve }) {
           </div>
         </>
       ) : (
-        <div className="report-resolution">
-          <strong>{report.resolution === 'remove' ? 'Content removed' : 'Dismissed'}</strong>
+        <div className="text-[13px] text-silver">
+          <strong className="text-soft">{report.resolution === 'remove' ? 'Content removed' : 'Dismissed'}</strong>
           {' '}by {moderator} on {formatDate(report.reviewedAt)}
           {report.moderatorNote && (
-            <p className="report-resolution-note">“{report.moderatorNote}”</p>
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-fog">“{report.moderatorNote}”</p>
           )}
         </div>
       )}

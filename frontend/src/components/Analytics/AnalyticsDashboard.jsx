@@ -6,6 +6,7 @@ import {
 } from 'recharts';
 import { getAnalytics } from '../../api/analytics';
 import { betsToCsv, download, fmt, price, reportLines, signed, textToPdf } from './exporters';
+import { forum } from '../forumStyles';
 
 // Analytics dashboard of the logged-in user's bets, opened at #/analytics by
 // the Analytics button of the navbar. It is rendered next to <App /> in
@@ -33,6 +34,24 @@ const RANGES = [
 const NO_FILTERS = { from: '', to: '', coin: '', direction: '' };
 
 const tone = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : '');
+
+// Tailwind classes used in more than one place of the dashboard
+const TONE = { up: 'text-up', down: 'text-down' }; // colour of a profit or loss
+const toneClass = (n) => TONE[tone(n)] ?? '';
+const BUTTON = 'cursor-pointer rounded-md border bg-panel px-3 py-1.5 text-[13px] [font-family:inherit] enabled:hover:border-accent enabled:hover:text-accent disabled:cursor-not-allowed disabled:opacity-40';
+const button = (active) => `${BUTTON} ${active ? 'border-accent text-accent' : 'border-stroke text-mist'}`;
+const FIELD = 'rounded-md border border-stroke bg-surface px-2 py-1.5 text-[13px] text-soft [font-family:inherit]';
+const FIELD_LABEL = 'flex flex-col gap-1 text-[12px] text-muted';
+const CARD = 'm-0 min-w-0 rounded-lg border border-line bg-panel p-4';
+const CARD_TITLE = 'mb-3 block text-[11px] font-normal uppercase tracking-[0.08em] text-muted';
+const MESSAGE = 'py-6 text-[13px] text-muted';
+const MESSAGE_ERROR = 'py-6 text-[13px] text-error';
+const TABLE = 'w-full border-collapse text-[13px] text-mist';
+const CELL = 'whitespace-nowrap border-b border-line px-2 py-1.5';
+const TH = `${CELL} text-[11px] font-normal uppercase tracking-[0.06em] text-muted`;
+const TH_LEFT = `${TH} text-left`; // a <th className={TH_LEFT}> is centred by default
+const TH_RIGHT = `${TH} text-right`;
+const CELL_RIGHT = `${CELL} text-right`; // numbers
 const percent = (rate) => (rate === null ? '—' : `${rate}%`);
 const shortDay = (day) => new Date(`${day}T00:00`).toLocaleDateString([], { day: '2-digit', month: 'short' });
 const dateTime = (time) =>
@@ -141,71 +160,71 @@ export default function AnalyticsDashboard() {
   }
 
   let body;
-  if (!token) body = <p className="analytics-message">Log in to see the analytics of your bets.</p>;
+  if (!token) body = <p className={MESSAGE}>Log in to see the analytics of your bets.</p>;
   else if (invalidRange) {
-    body = <p className="analytics-message analytics-error" role="alert">The start date must be on or before the end date.</p>;
+    body = <p className={MESSAGE_ERROR} role="alert">The start date must be on or before the end date.</p>;
   } else if (!data) {
     body = error
-      ? <p className="analytics-message analytics-error" role="alert">{error}</p>
-      : <p className="analytics-message">Loading…</p>;
+      ? <p className={MESSAGE_ERROR} role="alert">{error}</p>
+      : <p className={MESSAGE}>Loading…</p>;
   } else {
     // A failed reload keeps the last data on screen, with the error above it.
     body = (
       <>
-        {error && <p className="analytics-note analytics-error" role="alert">{error}</p>}
+        {error && <p className="mt-2.5 text-[13px] text-error" role="alert">{error}</p>}
         <Dashboard data={data} />
       </>
     );
   }
 
   return (
-    <div className="settings-page analytics-page" role="dialog" aria-modal="true" aria-labelledby="analytics-title">
-      <button className="settings-close" onClick={close} aria-label="Close">×</button>
-      <div className="analytics-container">
-        <header className="analytics-header">
-          <h1 id="analytics-title" tabIndex={-1}>Analytics</h1>
-          {token && <span className={`analytics-live ${live ? 'on' : ''}`}>{live ? 'Live' : 'Offline'}</span>}
-          <div className="analytics-exports" role="group" aria-label="Export">
-            <button className="analytics-button" disabled={!data || !token}
+    <div className={forum.page} role="dialog" aria-modal="true" aria-labelledby="analytics-title">
+      <button className={forum.close} onClick={close} aria-label="Close">×</button>
+      <div className="mx-auto w-full max-w-[1180px] flex-1 overflow-y-auto px-12 py-10 [color-scheme:dark] max-[700px]:px-4 max-[700px]:pb-8 max-[700px]:pt-14">
+        <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+          <h1 className="text-[26px] focus:outline-none" id="analytics-title" tabIndex={-1}>Analytics</h1>
+          {token && <span className={`rounded-full border px-2.5 py-0.5 text-[12px] before:mr-1.5 before:content-['●'] ${live ? 'border-up/40 text-up' : 'border-stroke text-muted'}`}>{live ? 'Live' : 'Offline'}</span>}
+          <div className="ml-auto flex gap-2 max-[700px]:ml-0" role="group" aria-label="Export">
+            <button className={button(false)} disabled={!data || !token}
               onClick={() => download(betsToCsv(data.bets), `42Bet-bets-${fileDate}.csv`, 'text/csv')}>
               Export CSV
             </button>
-            <button className="analytics-button" disabled={!data || !token}
+            <button className={button(false)} disabled={!data || !token}
               onClick={() => download(JSON.stringify({ filters, ...data }, null, 2), `42Bet-analytics-${fileDate}.json`, 'application/json')}>
               Export JSON
             </button>
-            <button className="analytics-button" disabled={!data || !token} onClick={exportPdf}>Export PDF</button>
+            <button className={button(false)} disabled={!data || !token} onClick={exportPdf}>Export PDF</button>
           </div>
         </header>
 
         {token && (
-          <div className="analytics-filters" role="group" aria-label="Filters">
+          <div className="mb-5 flex flex-wrap items-end gap-x-3.5 gap-y-2.5" role="group" aria-label="Filters">
             {RANGES.map(({ label, days }) => (
-              <button key={label} className={`analytics-button ${activeRange?.days === days ? 'active' : ''}`}
+              <button key={label} className={button(activeRange?.days === days)}
                 aria-pressed={activeRange?.days === days}
                 onClick={() => setFilters((f) => ({ ...f, ...(days === null ? { from: '', to: '' } : rangeDates(days)) }))}>
                 {label}
               </button>
             ))}
-            <label>
+            <label className={FIELD_LABEL}>
               From
-              <input type="date" value={filters.from} max={filters.to || undefined} onChange={setFilter('from')} />
+              <input className={FIELD} type="date" value={filters.from} max={filters.to || undefined} onChange={setFilter('from')} />
             </label>
-            <label>
+            <label className={FIELD_LABEL}>
               To
-              <input type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} />
+              <input className={FIELD} type="date" value={filters.to} min={filters.from || undefined} onChange={setFilter('to')} />
             </label>
-            <label>
+            <label className={FIELD_LABEL}>
               Coin
-              <select value={filters.coin} onChange={setFilter('coin')}>
+              <select className={FIELD} value={filters.coin} onChange={setFilter('coin')}>
                 <option value="">All</option>
                 <option value="BTC">BTC</option>
                 <option value="ETH">ETH</option>
               </select>
             </label>
-            <label>
+            <label className={FIELD_LABEL}>
               Direction
-              <select value={filters.direction} onChange={setFilter('direction')}>
+              <select className={FIELD} value={filters.direction} onChange={setFilter('direction')}>
                 <option value="">All</option>
                 <option value="up">Up</option>
                 <option value="down">Down</option>
@@ -222,10 +241,10 @@ export default function AnalyticsDashboard() {
 
 function Kpi({ label, value, detail, valueTone = '' }) {
   return (
-    <div className="analytics-kpi">
-      <div className="analytics-kpi-label">{label}</div>
-      <div className={`analytics-kpi-value ${valueTone}`}>{value}</div>
-      {detail && <div className="analytics-kpi-detail">{detail}</div>}
+    <div className="rounded-lg border border-line bg-panel px-4 py-3.5">
+      <div className="text-[11px] uppercase tracking-[0.08em] text-muted">{label}</div>
+      <div className={`mt-1.5 text-[22px] font-bold ${TONE[valueTone] ?? 'text-soft'}`}>{value}</div>
+      {detail && <div className="mt-1 text-[12px] text-muted">{detail}</div>}
     </div>
   );
 }
@@ -245,7 +264,7 @@ function Dashboard({ data }) {
 
   return (
     <>
-      <div className="analytics-kpis">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
         <Kpi label="Balance" value={`${fmt(summary.balance)} T€`} />
         <Kpi label="Profit" value={`${signed(summary.profit)} T€`} valueTone={tone(summary.profit)}
           detail={`${fmt(summary.paidOut)} T€ paid out`} />
@@ -259,12 +278,12 @@ function Dashboard({ data }) {
       </div>
 
       {summary.bets === 0 ? (
-        <p className="analytics-message">No bets in this period. Place a bet and it will show up here.</p>
+        <p className={MESSAGE}>No bets in this period. Place a bet and it will show up here.</p>
       ) : (
         <>
-          <div className="analytics-charts">
-            <figure className="analytics-card wide">
-              <figcaption className="analytics-card-title">Cumulative profit after each settled bet (T€)</figcaption>
+          <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-4 max-[700px]:grid-cols-1">
+            <figure className={`${CARD} col-span-full`}>
+              <figcaption className={CARD_TITLE}>Cumulative profit after each settled bet (T€)</figcaption>
               {profitLine.length ? (
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={profitLine} margin={{ top: 8, right: 16 }}>
@@ -281,12 +300,12 @@ function Dashboard({ data }) {
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
-                <p className="analytics-message">Your bets are still running.</p>
+                <p className={MESSAGE}>Your bets are still running.</p>
               )}
             </figure>
 
-            <figure className="analytics-card">
-              <figcaption className="analytics-card-title">Profit by day (€)</figcaption>
+            <figure className={CARD}>
+              <figcaption className={CARD_TITLE}>Profit by day (€)</figcaption>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={data.profitByDay}>
                   <CartesianGrid stroke={GRID} vertical={false} />
@@ -300,24 +319,24 @@ function Dashboard({ data }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-              <details>
-                <summary>Data table</summary>
-                <table className="analytics-table">
-                  <thead><tr><th>Day</th><th className="num">Bets</th><th className="num">Profit</th></tr></thead>
+              <details className="mt-2 text-[12px] text-muted">
+                <summary className="cursor-pointer">Data table</summary>
+                <table className={TABLE}>
+                  <thead><tr><th className={TH_LEFT}>Day</th><th className={TH_RIGHT}>Bets</th><th className={TH_RIGHT}>Profit</th></tr></thead>
                   <tbody>
                     {data.profitByDay.map((d) => (
-                      <tr key={d.day}><td>{d.day}</td><td className="num">{d.bets}</td>
-                        <td className={`num ${tone(d.profit)}`}>{signed(d.profit)} T€</td></tr>
+                      <tr key={d.day}><td className={CELL}>{d.day}</td><td className={CELL_RIGHT}>{d.bets}</td>
+                        <td className={`${CELL_RIGHT} ${toneClass(d.profit)}`}>{signed(d.profit)} T€</td></tr>
                     ))}
                   </tbody>
                 </table>
               </details>
             </figure>
 
-            <figure className="analytics-card">
-              <figcaption className="analytics-card-title">Results</figcaption>
+            <figure className={CARD}>
+              <figcaption className={CARD_TITLE}>Results</figcaption>
               {outcomes.length ? (
-                <div className="analytics-donut">
+                <div className="flex items-center gap-3 max-[700px]:flex-col">
                   <ResponsiveContainer width="100%" height={200}>
                     <PieChart>
                       <Pie data={outcomes} dataKey="value" nameKey="label" innerRadius={55} outerRadius={85}
@@ -327,19 +346,19 @@ function Dashboard({ data }) {
                       <Tooltip contentStyle={TOOLTIP_STYLE} />
                     </PieChart>
                   </ResponsiveContainer>
-                  <ul className="analytics-legend">
+                  <ul className="min-w-[120px] list-none text-[13px] text-mist">
                     {OUTCOMES.map((o) => (
-                      <li key={o.key}><span style={{ background: o.color }} />{o.label}: {summary[o.key]}</li>
+                      <li className="my-1.5" key={o.key}><span className="mr-2 inline-block h-2.5 w-2.5 rounded-[2px]" style={{ background: o.color }} />{o.label}: {summary[o.key]}</li>
                     ))}
                   </ul>
                 </div>
               ) : (
-                <p className="analytics-message">Your bets are still running.</p>
+                <p className={MESSAGE}>Your bets are still running.</p>
               )}
             </figure>
 
-            <figure className="analytics-card">
-              <figcaption className="analytics-card-title">Win rate by coin and direction</figcaption>
+            <figure className={CARD}>
+              <figcaption className={CARD_TITLE}>Win rate by coin and direction</figcaption>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={groups} margin={{ top: 18 }}>
                   <CartesianGrid stroke={GRID} vertical={false} />
@@ -353,18 +372,18 @@ function Dashboard({ data }) {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-              <details>
-                <summary>Data table</summary>
-                <table className="analytics-table">
+              <details className="mt-2 text-[12px] text-muted">
+                <summary className="cursor-pointer">Data table</summary>
+                <table className={TABLE}>
                   <thead>
-                    <tr><th></th><th className="num">Bets</th><th className="num">Won</th><th className="num">Lost</th>
-                      <th className="num">Win rate</th><th className="num">Profit</th></tr>
+                    <tr><th className={TH_LEFT}></th><th className={TH_RIGHT}>Bets</th><th className={TH_RIGHT}>Won</th><th className={TH_RIGHT}>Lost</th>
+                      <th className={TH_RIGHT}>Win rate</th><th className={TH_RIGHT}>Profit</th></tr>
                   </thead>
                   <tbody>
                     {groups.map((g) => (
-                      <tr key={g.name}><td>{g.name}</td><td className="num">{g.bets}</td><td className="num">{g.won}</td>
-                        <td className="num">{g.lost}</td><td className="num">{percent(g.winRate)}</td>
-                        <td className={`num ${tone(g.profit)}`}>{signed(g.profit)} T€</td></tr>
+                      <tr key={g.name}><td className={CELL}>{g.name}</td><td className={CELL_RIGHT}>{g.bets}</td><td className={CELL_RIGHT}>{g.won}</td>
+                        <td className={CELL_RIGHT}>{g.lost}</td><td className={CELL_RIGHT}>{percent(g.winRate)}</td>
+                        <td className={`${CELL_RIGHT} ${toneClass(g.profit)}`}>{signed(g.profit)} T€</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -382,24 +401,24 @@ function Dashboard({ data }) {
 function LatestBets({ bets, total }) {
   const shown = bets.slice(0, 10);
   return (
-    <section className="analytics-card" aria-labelledby="analytics-latest">
-      <h2 id="analytics-latest" className="analytics-card-title">Latest bets</h2>
-      <div className="analytics-table-wrap">
-        <table className="analytics-table">
+    <section className={CARD} aria-labelledby="analytics-latest">
+      <h2 id="analytics-latest" className={CARD_TITLE}>Latest bets</h2>
+      <div className="overflow-x-auto">
+        <table className={TABLE}>
           <thead>
-            <tr><th>Placed</th><th>Coin</th><th>Direction</th><th className="num">Stake</th>
-              <th className="num">Entry → exit (EUR)</th><th>Result</th><th className="num">Profit</th></tr>
+            <tr><th className={TH_LEFT}>Placed</th><th className={TH_LEFT}>Coin</th><th className={TH_LEFT}>Direction</th><th className={TH_RIGHT}>Stake</th>
+              <th className={TH_RIGHT}>Entry → exit (EUR)</th><th className={TH_LEFT}>Result</th><th className={TH_RIGHT}>Profit</th></tr>
           </thead>
           <tbody>
             {shown.map((b) => (
               <tr key={b.id}>
-                <td>{dateTime(b.createdAt)}</td>
-                <td>{b.coin}</td>
-                <td className={b.direction === 'up' ? 'up' : 'down'}>{b.direction}</td>
-                <td className="num">{fmt(b.amount)} T€</td>
-                <td className="num">{price(b.entryPrice)} → {price(b.exitPrice)}</td>
-                <td>{b.status}</td>
-                <td className={`num ${b.status === 'active' ? '' : tone(b.payout - b.amount)}`}>
+                <td className={CELL}>{dateTime(b.createdAt)}</td>
+                <td className={CELL}>{b.coin}</td>
+                <td className={`${CELL} ${b.direction === 'up' ? 'text-up' : 'text-down'}`}>{b.direction}</td>
+                <td className={CELL_RIGHT}>{fmt(b.amount)} T€</td>
+                <td className={CELL_RIGHT}>{price(b.entryPrice)} → {price(b.exitPrice)}</td>
+                <td className={CELL}>{b.status}</td>
+                <td className={`${CELL_RIGHT} ${b.status === 'active' ? '' : toneClass(b.payout - b.amount)}`}>
                   {b.status === 'active' ? '—' : `${signed(b.payout - b.amount)} T€`}
                 </td>
               </tr>
@@ -407,7 +426,7 @@ function LatestBets({ bets, total }) {
           </tbody>
         </table>
       </div>
-      <p className="analytics-note">
+      <p className="mt-2.5 text-[13px] text-muted">
         The {shown.length} newest of {fmt(total)} bets in this period. The exports include up to 500.
       </p>
     </section>

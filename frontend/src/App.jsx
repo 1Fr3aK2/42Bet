@@ -22,6 +22,10 @@ import { getTicker } from './api/crypto';
 import { BET_SECONDS, betAmountError } from './api/bets';
 import useBets, { secondsLeft } from './hooks/useBets';
 import { fmt } from './utils/format';
+import { panel, toggleBtn } from './components/panelStyles';
+
+// Size of the Chart / Activity tabs (the colours come from toggleBtn)
+const SIDE_TAB = 'flex-1 rounded p-2 text-[11px] uppercase tracking-[0.1em]';
 
 export default function App() {
   // ── State (this replaces every loose "let" at the top of script.js) ──
@@ -200,9 +204,9 @@ export default function App() {
         onLogout={() => { setCurrentUser(null); setToken(null); }}
       />
 
-      <main className="page-content">
-        <div className="trading-layout">
-          <div className="trading-panel">
+      <main className="min-h-[calc(100vh-64px)] px-8 py-7 max-[600px]:min-h-0 max-[600px]:p-4">
+        <div className="mx-auto grid max-w-[1100px] grid-cols-[480px_1fr] gap-5 max-[900px]:grid-cols-[minmax(0,1fr)]">
+          <div className="flex flex-col gap-6 rounded-lg border border-line bg-panel p-7 max-[600px]:gap-[18px] max-[600px]:p-[18px]">
             <CoinSelector selectedCoin={selectedCoin} onSelect={setSelectedCoin} />
             {ticker ? (
               <PriceDisplay
@@ -216,9 +220,9 @@ export default function App() {
                 }}
               />
             ) : (
-              <div className="price-display">
-                <span className="price-coin">{selectedCoin}</span>
-                <span className="price-change">Waiting for the live price…</span>
+              <div className={panel.priceRow}>
+                <span className={panel.priceCoin}>{selectedCoin}</span>
+                <span className={`${panel.priceChange} text-muted`}>Waiting for the live price…</span>
               </div>
             )}
             <Timer secondsLeft={nextBet ? secondsLeft(nextBet, now) : null} duration={BET_SECONDS} />
@@ -234,16 +238,16 @@ export default function App() {
             />
           </div>
 
-          <div className="side-panel">
-            <div className="side-panel-tabs">
+          <div className="flex flex-col gap-4">
+            <div className="mb-1 flex gap-1.5">
               <button
-                className={`side-tab-btn ${sidePanelView === 'chart' ? 'active' : ''}`}
+                className={`${toggleBtn(sidePanelView === 'chart')} ${SIDE_TAB}`}
                 onClick={() => setSidePanelView('chart')}
               >
                 Chart
               </button>
               <button
-                className={`side-tab-btn ${sidePanelView === 'activity' ? 'active' : ''}`}
+                className={`${toggleBtn(sidePanelView === 'activity')} ${SIDE_TAB}`}
                 onClick={() => setSidePanelView('activity')}
               >
                 Activity

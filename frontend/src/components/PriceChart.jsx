@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CandlestickSeries, CrosshairMode, LineStyle, TickMarkType, createChart } from 'lightweight-charts';
 import { getCandles } from '../api/crypto';
+import { panel, toggleBtn } from './panelStyles';
 
 // Candlestick chart of the selected coin, drawn with TradingView's Lightweight
 // Charts. The candles come from the server (Kraken, the exchange that settles
@@ -15,6 +16,8 @@ const INTERVALS = [
   { minutes: 15, label: '15m' },
   { minutes: 60, label: '1h' },
 ];
+// Size of the candle buttons (the colours come from toggleBtn)
+const CHART_BTN = 'rounded-[3px] px-2.5 py-[5px] text-[10px] tracking-[0.08em]';
 const GREEN = '#2ea84b';
 const RED = '#e05252';
 
@@ -133,34 +136,34 @@ export default function PriceChart({ coin, ticker, bets }) {
   }
 
   return (
-    <div className="price-chart">
-      <div className="chart-toolbar">
-        <div className="side-panel-title">{coin} / EUR</div>
-        <div className="chart-buttons" role="group" aria-label="Candle size">
+    <div className={panel.card}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className={panel.title}>{coin} / EUR</div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Candle size">
           {INTERVALS.map((option) => (
             <button
               key={option.minutes}
-              className={`chart-btn ${option.minutes === minutes ? 'active' : ''}`}
+              className={`${toggleBtn(option.minutes === minutes)} ${CHART_BTN}`}
               aria-pressed={option.minutes === minutes}
               onClick={() => setMinutes(option.minutes)}
             >
               {option.label}
             </button>
           ))}
-          <button className="chart-btn" onClick={resetZoom} title="Back to the default zoom">Reset</button>
+          <button className={`${toggleBtn(false)} ${CHART_BTN}`} onClick={resetZoom} title="Back to the default zoom">Reset</button>
         </div>
       </div>
-      <div className="chart-area">
-        <div className="chart-canvas" ref={containerRef} role="img" aria-label={`Candlestick chart of ${coin} in euros`} />
+      <div className="relative">
+        <div className="h-[380px] max-[600px]:h-[300px]" ref={containerRef} role="img" aria-label={`Candlestick chart of ${coin} in euros`} />
         {status !== 'ready' && (
-          <div className="chart-message">
+          <div className="absolute inset-0 flex items-center justify-center bg-panel/85 text-center text-[12px] tracking-[0.08em] text-muted">
             {status === 'error' ? 'The price history is not available right now' : 'Loading candles…'}
           </div>
         )}
       </div>
-      <div className="chart-hint">
+      <div className="mt-2.5 text-[11px] leading-normal text-muted">
         Scroll or pinch to zoom, drag to move. Your running bets are lines at their entry price:
-        <span className="chart-hint-up"> green UP</span>, <span className="chart-hint-down">red DOWN</span>.
+        <span className="text-up"> green UP</span>, <span className="text-down">red DOWN</span>.
       </div>
     </div>
   );
