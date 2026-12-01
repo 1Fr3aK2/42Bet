@@ -24,4 +24,4 @@ RUN npx prisma generate
 EXPOSE 8000
 
 # 8. Comando para iniciar o Nest em modo watch (hot-reload em tempo real)
-CMD ["npm", "run", "start:dev"]
+CMD ["npm", "run", "start"]
