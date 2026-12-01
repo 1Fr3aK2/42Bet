@@ -60,7 +60,7 @@ a configuration-time directive, mount a file on
 | `1000001` | Base64 avatar exclusion (`PATCH /users/me`)          |
 | `1000002` | PromQL exclusion for Grafana (`POST /grafana/api/ds/query`, `queries.array_0` and `array_1`) |
 | `1000003` | *(Removed)* Former PromQL exclusion for `/prometheus/api/v1/` (endpoint now returns 404) |
-| `1000004` | Forum text fields exclusion (`/forum/`)              |
+| `1000004` | Forum & Public Admin API text fields exclusion (`/forum`, `/api/admin/posts`, `/api/admin/reports`) |
 | `1000005` | Kibana session cookie exclusion (`/kibana`, rule `942440`, `REQUEST_COOKIES:sid`) |
 | `1000006` | Grafana userstorage `history` field exclusion (`/grafana/apis/userstorage.grafana.app/`, `ARGS:json.spec.data.history`) |
 | `1000007` | Extra allowed Content-Type `application/merge-patch+json` (same path only, rule `920420`) |
@@ -75,6 +75,11 @@ a configuration-time directive, mount a file on
 ### Configuration-time exclusions in use
 
 None. Every exclusion in use is a runtime rule in `before-crs.conf`.
+
+### Convention: `ById` vs `ByTag`
+
+- **By ID** (`ctl:ruleRemoveById` / `ctl:ruleRemoveTargetById`): default choice whenever only isolated, known CRS rules false-positive (e.g. `934170`, `920230`, `920420`, `941380`, `942440`, `950100`, and the seven rules in `1000012`). Keeps every other rule in the same category active.
+- **By Tag** (`ctl:ruleRemoveTargetByTag`): used only on scoped free-text, base64, or query-DSL fields (`avatar`, PromQL, forum/admin prose, Grafana `history`/`panes`, `Referer`), where normal inputs unpredictably trigger dozens of rules in the same category (`attack-sqli`, `attack-rce`, `attack-xss`). Switching those isolated ID rules to tags would disable unrelated protections, while enumerating individual IDs on free-text/base64 fields would break whenever new words or CRS rules appear.
 
 ## `before-crs.conf` — allowing REST methods
 
@@ -115,20 +120,16 @@ SecRule REQUEST_METHOD "@streq PATCH" \
   SecRule REQUEST_URI "@rx ^/users/me(/|\?|$)" \
     "t:none,\
     ctl:ruleRemoveTargetById=934170;ARGS:json.avatar,\
-    ctl:ruleRemoveTargetById=941130;ARGS:json.avatar,\
-    ctl:ruleRemoveTargetById=941170;ARGS:json.avatar,\
-    ctl:ruleRemoveTargetById=932235;ARGS:json.avatar,\
-    ctl:ruleRemoveTargetById=932236;ARGS:json.avatar,\
-    ctl:ruleRemoveTargetById=932260;ARGS:json.avatar,\
     ctl:ruleRemoveTargetByTag=attack-sqli;ARGS:json.avatar,\
     ctl:ruleRemoveTargetByTag=attack-xss;ARGS:json.avatar,\
     ctl:ruleRemoveTargetByTag=attack-rce;ARGS:json.avatar"
 ```
 
 A base64 data URL (`data:image/...;base64,...`) sent during profile updates
-trips several CRS rules detecting PHP injection (`934170`), XSS data
-attributes (`941130`, `941170`), and Unix command injection (`932235`,
-`932236`, `932260`).
+trips CRS rule `934170` (PHP/data-scheme SSRF detection) alongside XSS,
+SQL-injection, and Unix command-injection patterns. (`941130`, `941170`,
+`932235`, `932236`, and `932260` were previously listed by ID too, and are now
+covered cleanly by the `attack-xss` and `attack-rce` tags below.)
 
 **v3 (final version):** the SQL-injection rules (tag `attack-sqli`, `942xxx`)
 are also removed for `ARGS:json.avatar`. Random base64 text keeps matching
@@ -250,10 +251,10 @@ Things worth knowing if this is touched again:
 - The `json.` prefix matters here for the same reason as in the avatar
   exclusion (see above).
 
-## `before-crs.conf` — ordinary sentences in the forum
+## `before-crs.conf` — ordinary sentences in the forum and Public Admin API
 
 ```apache
-SecRule REQUEST_URI "@beginsWith /forum/" \
+SecRule REQUEST_URI "@rx ^/+(?:forum|api/admin/(?:posts|reports))(?:/|\?|$)" \
   "id:1000004,\
   phase:1,\
   nolog,\
@@ -275,16 +276,19 @@ Posts, comments, reports, moderation notes and the search box hold ordinary
 sentences, and at paranoia level 2 ordinary sentences keep tripping the
 command-injection and SQL-injection rules:
 
-- a sentence that starts with a word that is also a Unix command ("Find the
-  best strategy", "Top 3 tips", "Watch the ETH price") matches `932236` or
-  `932260`
+- a sentence that starts with a word that is also a Unix command ("Post de
+  teste", "Find the best strategy", "Top 3 tips", "Watch the ETH price") matches
+  `932236` or `932260`
 - a comparison such as "Patience > luck" or "if (price > yesterday)" matches
   SQL-injection rules
 
 Without this exclusion, 40 of 91 ordinary forum texts (posts, comments,
-reports and searches) were refused with `403`; with it, none. The fields are
-`json.title` and `json.content` (posts and comments), `json.reason` (reports),
-`json.note` (moderator notes) and `search` (the search box).
+reports and searches) were refused with `403`, and creating a post with `"Post
+de teste"` via Swagger (`POST /api/admin/posts`) was blocked by rule `932236`;
+with it, none. The fields are `json.title` and `json.content` (posts and
+comments, including `POST /api/admin/posts`), `json.reason` (reports),
+`json.note` (moderator notes, including `PATCH /api/admin/reports/:id/resolve`)
+and `search` (the search box).
 
 What keeps this safe:
 
