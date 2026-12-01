@@ -1,0 +1,9 @@
+.env
+nginx/ssl_certificates
+vault/secrets
+nginx/certs/
+vault/certs/
+node_modules/
+scripts/nginx/
+backups/
+/scripts/logs/

@@ -1,0 +1,66 @@
+/* ════════════════════════════════════════════
+   TAILWIND CSS
+   All the styling of the site is done with
+   Tailwind utility classes in the components.
+   This file only sets Tailwind up:
+   - the theme: the colours and the font of the
+     site, used as bg-panel, text-accent, ...
+   - a small reset and the page background.
+   Tailwind's own "preflight" reset is left out
+   on purpose, to keep the look of the site.
+   The layers fix the priority: utilities win
+   over the reset, so p-4 or mt-2 work on any
+   element.
+   ════════════════════════════════════════════ */
+
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* The colours of the site as Tailwind names: bg-panel, text-accent, border-line... */
+@theme {
+  --color-page: #0d0f14;
+  --color-panel: #13151e;
+  --color-line: #1e2330;
+  --color-accent: #e8a020;
+  --color-muted: #8892aa;
+  --color-dim: #4a5268;
+  --color-up: #2ea84b;
+  --color-down: #e05252;
+  --color-edge: #2e3347;
+  --color-hover: #1a1d26;
+  --color-accent-hover: #f5b030;
+  --color-ink: #f5f5f5;
+  --color-gold: #f7a825;
+  --color-modal: #1a1d29;
+  --color-field: #0f1117;
+  --color-error: #ff5c5c;
+  --color-night: #0b0f17;
+  --color-surface: #10151f;
+  --color-rim: #1c2330;
+  --color-stroke: #2a3242;
+  --color-soft: #e6e8ec;
+  --color-silver: #a6acbb;
+  --color-faint: #5c6478;
+  --color-fog: #d0d4dc;
+  --color-raised: #151b28;
+  --color-steel: #8b93a5;
+  --color-mist: #c9cfdb;
+  --font-term: 'Courier New', Courier, monospace;
+}
+
+/* The reset and the page background live in the "base" layer, so that the
+   Tailwind utilities (later layer) can override them. */
+@layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: #0d0f14;
+    font-family: 'Courier New', Courier, monospace;
+    min-height: 100vh;
+  }
+}

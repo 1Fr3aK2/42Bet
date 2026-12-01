@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  wallet    Int      @default(0)
+  avatar    String?
+  wins      Int      @default(0)
+  losses    Int      @default(0)
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  posts            Post[]
+  comments         Comment[]
+
+  reportsCreated   Report[]   @relation("ReportsCreated")
+  reportsModerated Report[]   @relation("ReportsModerated")
+
+  moderationLogs   ModerationLog[]
+
+  bets             Bet[]
+}
+
+model Post {
+  id                 Int      @id @default(autoincrement())
+  title              String
+  content            String
+  status             String   @default("visible")       // visible | pending | removed
+  moderationDecision String?                            // approved | flagged | rejected
+  moderationScore    Float?
+  moderationReasons  String[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  authorId           Int
+  author             User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  comments           Comment[]
+}
+
+model Comment {
+  id                 Int      @id @default(autoincrement())
+  content            String
+  status             String   @default("visible")
+  moderationDecision String?
+  moderationScore    Float?
+  moderationReasons  String[]
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  postId             Int
+  post               Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  authorId           Int
+  author             User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id            Int       @id @default(autoincrement())
+  targetType    String
+  targetId      Int
+  reason        String
+  reporterId    Int
+  status        String    @default("pending")
+  resolution    String?
+  moderatorId   Int?
+  moderatorNote String?
+  reviewedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  reporter      User      @relation("ReportsCreated", fields: [reporterId], references: [id], onDelete: Cascade)
+  moderator     User?     @relation("ReportsModerated", fields: [moderatorId], references: [id])
+}
+
+model ModerationLog {
+  id          Int      @id @default(autoincrement())
+  reportId    Int?
+  targetType  String
+  targetId    Int
+  action      String
+  reason      String?
+  moderatorId Int?
+  createdAt   DateTime @default(now())
+
+  moderator   User?     @relation(fields: [moderatorId], references: [id], onDelete: SetNull)
+}
+
+model Bet {
+  id         Int       @id @default(autoincrement())
+  coin       String                                // BTC | ETH
+  direction  String                                // up | down
+  amount     Int                                   // stake in T€, debited when the bet is placed
+  entryPrice Float
+  exitPrice  Float?
+  status     String    @default("active")          // active | won | lost | refunded
+  payout     Int       @default(0)                 // T€ credited when the bet is settled
+  expiresAt  DateTime
+  settledAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+}

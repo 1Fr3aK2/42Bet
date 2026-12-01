@@ -1,0 +1,8 @@
+/* ════════════════════════════════════════════
+   Empty on purpose.
+   The rules for small screens now live in the
+   components, as Tailwind classes such as
+   max-[600px]:flex-col (see Navbar.jsx).
+   This file, and its import in main.jsx, can be
+   deleted.
+   ════════════════════════════════════════════ */
