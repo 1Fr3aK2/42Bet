@@ -578,9 +578,7 @@ Features such as the balance deposit need both sides to agree on an endpoint con
   from Nginx normalized paths), design the PostgreSQL 3-tier least privilege
   model and idempotent SQL scripts (`ensure-app-user.sh`), investigate Linux
   kernel capabilities (`IPC_LOCK`, `mlock`, `no-new-privileges:true`), and
-  troubleshoot startup dependency ordering in Docker Compose. Every script,
-  configuration file, WAF rule, and pipeline was written, reviewed, tested on the
-  live stack against simulated attacks, and validated by Rafael.
+  troubleshoot startup dependency ordering in Docker Compose.
 
 - **Hugo** used ChatGPT throughout the development of the forum,
   moderation system and public admin API as a learning and development
