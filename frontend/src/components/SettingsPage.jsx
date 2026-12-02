@@ -61,7 +61,11 @@ function ProfileTab({ user, onUpdate }) {
     }
     setError('');
     setAvatarFile(file);
-    setAvatarPreview(URL.createObjectURL(file));
+    // The preview is read as a data: URL (not a blob: one), which the page's
+    // Content-Security-Policy accepts like the saved avatar.
+    const reader = new FileReader();
+    reader.onload = () => setAvatarPreview(reader.result);
+    reader.readAsDataURL(file);
   }
 
   async function handleSave(e) {
