@@ -188,11 +188,9 @@ Why these choices:
   TypeORM because its migrations are easier to manage with NestJS.
 - **Docker Compose** runs the whole platform (about twenty containers) with
   one command, the same way on every machine.
-- **Styling**: plain CSS, written by hand, in two stylesheets: `style.css` says
+- **Styling**: Tailwind CSS, written by hand, in two stylesheets: `style.css` says
   how every component looks, and `responsive.css` only adapts the layout to
-  phones and tablets. The team chose this over a CSS framework to keep one
-  consistent dark theme without extra dependencies; Vite bundles both files
-  into one at build time.
+  phones and tablets.
 - **TradingView Lightweight Charts** draws the candlestick chart: it is the
   open-source library behind TradingView's charts (zoom, scrolling, price
   lines), small and fast because it draws on a canvas.
