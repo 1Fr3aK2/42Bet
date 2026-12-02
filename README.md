@@ -106,7 +106,7 @@ starts every container and waits until they are healthy. Then open
 | `make logs` / `make logs SERVICE=backend` | follow the logs |
 | `make exec SERVICE=postgres` | open a shell in a container |
 | `make update` | rebuild and restart after a code change, keeping the data |
-| `make fclean` | remove this project's containers, volumes, images, certificates and backups |
+| `make fclean` | remove this project's containers, volumes, images and certificates (`./backups` is preserved) |
 | `make re` | `make fclean` then `make` |
 
 After a reboot of the machine, run `make down` and then `make`: Vault starts
@@ -196,6 +196,30 @@ Why these choices:
 - **TradingView Lightweight Charts** draws the candlestick chart: it is the
   open-source library behind TradingView's charts (zoom, scrolling, price
   lines), small and fast because it draws on a canvas.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Client["Client"] -->|"HTTPS :443"| Nginx["Nginx + ModSecurity WAF"]
+    Nginx -->|"/"| Frontend["Frontend"]
+    Nginx -->|"API & WS"| Backend["Backend"]
+    Nginx -->|"/status"| Status["Status Page"]
+    Nginx -->|"/grafana/"| Grafana["Grafana"]
+    Nginx -->|"/kibana/"| Kibana["Kibana"]
+
+    Kraken["Kraken / CoinGecko"] -.->|"Live prices"| Backend
+    Backend -->|"app_user"| Postgres["PostgreSQL"]
+    Backend -->|"Rate limits"| Redis["Redis"]
+    Backend -->|"AppRole TLS"| Vault["Vault"]
+
+    Grafana -->|"PromQL"| Prom["Prometheus + Exporters"]
+    Kibana -->|"Logs & WAF"| ELK["ELK Stack (14d ILM)"]
+    Postgres -.->|"7d pg_dump"| Backups["Host ./backups"]
+    ELK -.->|"30d snapshots"| Backups
+```
+
+Only `nginx` exposes ports `80`/`443` (with `80` redirecting to `443` and `/prometheus` blocked externally); 12 one-shot init containers handle permissions, migrations, Vault unseal, and ELK/Kibana provisioning at startup.
 
 ## Database Schema
 
