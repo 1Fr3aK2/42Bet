@@ -201,22 +201,22 @@ Why these choices:
 
 ```mermaid
 flowchart LR
-    Client["Client"] -->|"HTTPS :443"| Nginx["Nginx + ModSecurity WAF"]
-    Nginx -->|"/"| Frontend["Frontend"]
-    Nginx -->|"API & WS"| Backend["Backend"]
-    Nginx -->|"/status"| Status["Status Page"]
-    Nginx -->|"/grafana/"| Grafana["Grafana"]
-    Nginx -->|"/kibana/"| Kibana["Kibana"]
+    Browser["Browser / Cliente"] -->|HTTPS 443| Nginx["Nginx + ModSecurity WAF"]
+    Nginx -->|"/ (React)"| Frontend["Frontend (Nginx static)"]
+    Nginx -->|"/auth /users /forum /wallet /api/admin /health /socket.io"| Backend["Backend (NestJS)"]
+    Nginx -->|"/grafana/"| Grafana["Grafana (login obrigatório)"]
+    Nginx -->|"/kibana/"| Kibana["Kibana (login elastic)"]
+    Nginx -->|"/status"| Status["Página estática /status"]
+    Nginx -.->|"/prometheus/ -> 404"| Blocked["Bloqueado publicamente"]
 
-    Kraken["Kraken / CoinGecko"] -.->|"Live prices"| Backend
-    Backend -->|"app_user"| Postgres["PostgreSQL"]
-    Backend -->|"Rate limits"| Redis["Redis"]
-    Backend -->|"AppRole TLS"| Vault["Vault"]
-
-    Grafana -->|"PromQL"| Prom["Prometheus + Exporters"]
-    Kibana -->|"Logs & WAF"| ELK["ELK Stack (14d ILM)"]
-    Postgres -.->|"7d pg_dump"| Backups["Host ./backups"]
-    ELK -.->|"30d snapshots"| Backups
+    Backend <-->|Lê segredos via AppRole TLS| Vault["HashiCorp Vault (Raft)"]
+    Backend <-->|app_user DML| Postgres["PostgreSQL 16"]
+    Backend <-->|Rate limit counters| Redis["Redis 8"]
+    Grafana -->|Queries internas| Prometheus["Prometheus"]
+    Prometheus -->|Scrape| Exporters["Exporters (Nginx, PG, Redis) + Backend"]
+    Filebeat["Filebeat"] -->|Logs + WAF audit.log| Logstash["Logstash"]
+    Logstash -->|logstash_writer| ES["Elasticsearch (ILM 14d + SLM 30d)"]
+    Kibana --> ES
 ```
 
 Only `nginx` exposes ports `80`/`443` (with `80` redirecting to `443` and `/prometheus` blocked externally); 12 one-shot init containers handle permissions, migrations, Vault unseal, and ELK/Kibana provisioning at startup.
